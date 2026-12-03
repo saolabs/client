@@ -17,6 +17,7 @@
  *   - Section system → Block/BlockOutlet
  */
 
+import { isViewDescriptor, viewFactoryFromDescriptor, type ViewDescriptor } from "./ViewDescriptor.js";
 import type { ApplicationInterface } from "../contracts/ApplicationInterface.js";
 import { ActiveRouteInterface, RouterNavigationType } from "../contracts/RouterInterface.js";
 import { FragmentInterface, HtmlInterface } from "../contracts/utils.js";
@@ -261,15 +262,22 @@ export class ViewManager implements ViewManagerInterface {
      *   'layouts.main': () => import('./views/layouts/main.js'),
      * });
      */
-    setViewRegistry(registry: Record<string, ((...args: any[]) => any) | (() => Promise<any>)>): void {
-        this.viewRegistry = { ...this.viewRegistry, ...registry };
+    setViewRegistry(registry: Record<string, ((...args: any[]) => any) | (() => Promise<any>) | ViewDescriptor>): void {
+        const adapted: Record<string, any> = {};
+        for (const [name, entry] of Object.entries(registry)) adapted[name] = this.adaptViewEntry(entry);
+        this.viewRegistry = { ...this.viewRegistry, ...adapted };
+    }
+
+    /** View mô tả thuần dữ liệu (không import runtime) → factory; mọi dạng khác giữ nguyên. */
+    private adaptViewEntry(entry: any): any {
+        return isViewDescriptor(entry) ? viewFactoryFromDescriptor(entry, () => this.App) : entry;
     }
 
     /**
      * Register a single view module.
      */
-    registerView(name: string, loader: ((...args: any[]) => any) | (() => Promise<any>)): void {
-        this.viewRegistry[name] = loader;
+    registerView(name: string, loader: ((...args: any[]) => any) | (() => Promise<any>) | ViewDescriptor): void {
+        this.viewRegistry[name] = this.adaptViewEntry(loader);
     }
 
     /**
@@ -578,6 +586,8 @@ export class ViewManager implements ViewManagerInterface {
      */
     private unwrapLazyFactory(resolved: any): ((...args: any[]) => any) | null {
         if (!resolved) return null;
+        if (isViewDescriptor(resolved)) return this.adaptViewEntry(resolved);
+        if (isViewDescriptor(resolved.default)) return this.adaptViewEntry(resolved.default);
         if (typeof resolved === 'function') return resolved;
         if (typeof resolved.default === 'function') return resolved.default;
         if (resolved.__ctrl__) return () => resolved; // đã là View instance

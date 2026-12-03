@@ -3,7 +3,7 @@ import { app } from "../helpers/app.js";
 import { Router } from "../routers/index.js";
 import { buildDefaultProviders, resolveProviderOrder } from "./providers/index.js";
 import { readSSRBoot, readBootConfig, mergeBootConfig } from "./ssr.js";
-import { bootBundles, loadBundles } from "./bundle.js";
+import { applyBundleCss, bootBundles, loadBundles } from "./bundle.js";
 import type { MergedBundles } from "../contracts/BundleInterface.js";
 
 const App: ApplicationInterface = app<ApplicationInterface>();
@@ -118,6 +118,7 @@ App.setMethod('start', async function (config?: Record<string, any>) {
             bundleKinds: cfg.bundleKinds,
             initialBundle: cfg.strictBundles ? {name: 'application source', services: cfg.services, helpers: cfg.helpers, providers: cfg.providers} : undefined,
         });
+        await applyBundleCss(bundles.css);
         cfg.view = {
             ...(cfg.view || {}),
             // Bundle nạp sau ĐÈ registry của app — đúng ngữ nghĩa overlay theme.

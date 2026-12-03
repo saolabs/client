@@ -27,7 +27,7 @@ export function defineBundle(bundle: SaolaBundle): SaolaBundle {
 }
 
 function emptyMerged(): MergedBundles {
-    return { providers: [], services: {}, helpers: {}, views: {}, boots: [], loaded: [], failed: [] };
+    return { providers: [], services: {}, helpers: {}, views: {}, css: [], boots: [], loaded: [], failed: [] };
 }
 
 /** `A.B` phủ chính nó và `A.B.x`. */
@@ -104,6 +104,7 @@ export function mergeBundles(bundles: Array<SaolaBundle | null | undefined>, opt
         if (bundle.services) Object.assign(out.services, bundle.services);
         if (bundle.helpers) Object.assign(out.helpers, bundle.helpers);
         if (bundle.views) Object.assign(out.views, bundle.views);
+        for (const url of bundle.css ?? []) if (!out.css.includes(url)) out.css.push(url);
         if (bundle.middleware) (out.middleware ??= []).push(bundle.middleware);
         for (const [group, map] of [['services', bundle.services], ['helpers', bundle.helpers], ['views', bundle.views]] as const) {
             for (const key of Object.keys(map ?? {})) owners.set(`${group}:${key}`, name);
@@ -183,4 +184,30 @@ export function bootBundles(merged: MergedBundles, app: ApplicationInterface): v
             logger.error('[Bundle] boot() ném lỗi:', err);
         }
     }
+}
+
+const sameHref = (a: string, b: string) => {
+    try { return new URL(a, document.baseURI).href === new URL(b, document.baseURI).href; } catch { return a === b; }
+};
+
+/**
+ * Gắn css của bundle vào `<head>` theo thứ tự mảng, sau mọi stylesheet đang có (theme đè app).
+ * Link đã có sẵn (SSR phát trong HTML) thì dùng lại, không tải đôi. Resolve khi mọi link tải xong
+ * hoặc lỗi hoặc quá `timeoutMs` — css hỏng/chậm không được chặn boot.
+ */
+export function applyBundleCss(urls: string[] | null | undefined, timeoutMs = 5000): Promise<void> {
+    if (typeof document === 'undefined' || !urls?.length) return Promise.resolve();
+    const existing = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'));
+    const waits: Promise<void>[] = [];
+    for (const url of urls) {
+        if (existing.some(l => sameHref(l.getAttribute('href') ?? '', url))) continue;
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = url;
+        link.setAttribute('data-saola-bundle-css', '');
+        waits.push(new Promise(done => { link.onload = link.onerror = () => done(); }));
+        document.head.appendChild(link);
+    }
+    if (!waits.length) return Promise.resolve();
+    return Promise.race([Promise.all(waits).then(() => {}), new Promise<void>(r => setTimeout(r, timeoutMs))]);
 }

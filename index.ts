@@ -10,7 +10,7 @@ export { auth } from './src/core/helpers/auth.js';
 export { default as App } from './src/core/bootstrap/app.js';
 
 // Bundle nạp rời (theme / gói mở rộng)
-export { defineBundle, loadBundles, mergeBundles, bootBundles } from './src/core/bootstrap/bundle.js';
+export { defineBundle, loadBundles, mergeBundles, bootBundles, applyBundleCss } from './src/core/bootstrap/bundle.js';
 export type { SaolaBundle, MergedBundles, ViewFactory, ServiceFactory, MergeOptions } from './src/core/contracts/BundleInterface.js';
 
 // Service Provider — lớp base + hằng tên, để app và theme viết provider của mình.
@@ -47,6 +47,8 @@ export type { DevtoolsEvent, DevtoolsEventType, DevtoolsViewNode } from './src/c
 // View System
 export { View, ViewController, ViewManager, ViewState, StateManager, LoopContext } from './src/core/view/index.js';
 export type { ViewUserConfig } from './src/core/view/View.js';
+export { isViewDescriptor, viewFactoryFromDescriptor } from './src/core/view/ViewDescriptor.js';
+export type { ViewDescriptor } from './src/core/view/ViewDescriptor.js';
 export { ResourceScope } from './src/core/view/ResourceScope.js';
 export type { WatchCallback, WatchContext, WatchOptions, Cleanup } from './src/core/view/ResourceScope.js';
 

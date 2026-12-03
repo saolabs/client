@@ -77,3 +77,21 @@ describe('provider đăng ký sau khi app đã boot', () => {
         expect(ran).toEqual(['r', 'b']);
     });
 });
+
+describe('css của bundle', () => {
+    it('merge giữ thứ tự app → theme và khử trùng', () => {
+        const m = mergeBundles([{ css: ['/app.css', '/shared.css'] }, { css: ['/shared.css', '/theme.css'] }]);
+        expect(m.css).toEqual(['/app.css', '/shared.css', '/theme.css']);
+    });
+
+    it('applyBundleCss: gắn link theo thứ tự, bỏ qua link SSR đã có, không chặn khi lỗi', async () => {
+        const { applyBundleCss } = await import('../../src/core/bootstrap/bundle');
+        document.head.innerHTML = '<link rel="stylesheet" href="/app.css">';
+        const p = applyBundleCss(['/app.css', '/theme.css']);
+        const added = Array.from(document.querySelectorAll('link[data-saola-bundle-css]')) as HTMLLinkElement[];
+        expect(added.map(l => l.getAttribute('href'))).toEqual(['/theme.css']);   // /app.css đã có → không tải đôi
+        expect(document.head.lastElementChild).toBe(added[0]);                     // sau stylesheet cũ → theme đè app
+        added[0].onerror?.(new Event('error'));
+        await expect(p).resolves.toBeUndefined();
+    });
+});
