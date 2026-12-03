@@ -42,4 +42,10 @@ export declare function mergeBundles(bundles: Array<SaolaBundle | null | undefin
 export declare function loadBundles(urls: string[] | null | undefined, opts?: MergeOptions): Promise<MergedBundles>;
 /** Register middleware before any boot hook can navigate; then run the bundle hooks. */
 export declare function bootBundles(merged: MergedBundles, app: ApplicationInterface): void;
+/**
+ * Gắn css của bundle vào `<head>` theo thứ tự mảng, sau mọi stylesheet đang có (theme đè app).
+ * Link đã có sẵn (SSR phát trong HTML) thì dùng lại, không tải đôi. Resolve khi mọi link tải xong
+ * hoặc lỗi hoặc quá `timeoutMs` — css hỏng/chậm không được chặn boot.
+ */
+export declare function applyBundleCss(urls: string[] | null | undefined, timeoutMs?: number): Promise<void>;
 //# sourceMappingURL=bundle.d.ts.map

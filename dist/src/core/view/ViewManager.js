@@ -16,6 +16,7 @@
  *   - Element tree rendering → ViewController.render()
  *   - Section system → Block/BlockOutlet
  */
+import { isViewDescriptor, viewFactoryFromDescriptor } from "./ViewDescriptor.js";
 import { BlockManager } from "../services/BlockManager.js";
 import { SectionManager } from "../services/SectionManager.js";
 import devtools from "../devtools/hook.js";
@@ -209,13 +210,20 @@ export class ViewManager {
      * });
      */
     setViewRegistry(registry) {
-        this.viewRegistry = { ...this.viewRegistry, ...registry };
+        const adapted = {};
+        for (const [name, entry] of Object.entries(registry))
+            adapted[name] = this.adaptViewEntry(entry);
+        this.viewRegistry = { ...this.viewRegistry, ...adapted };
+    }
+    /** View mô tả thuần dữ liệu (không import runtime) → factory; mọi dạng khác giữ nguyên. */
+    adaptViewEntry(entry) {
+        return isViewDescriptor(entry) ? viewFactoryFromDescriptor(entry, () => this.App) : entry;
     }
     /**
      * Register a single view module.
      */
     registerView(name, loader) {
-        this.viewRegistry[name] = loader;
+        this.viewRegistry[name] = this.adaptViewEntry(loader);
     }
     /**
      * Initialize the ViewManager.
@@ -499,6 +507,10 @@ export class ViewManager {
     unwrapLazyFactory(resolved) {
         if (!resolved)
             return null;
+        if (isViewDescriptor(resolved))
+            return this.adaptViewEntry(resolved);
+        if (isViewDescriptor(resolved.default))
+            return this.adaptViewEntry(resolved.default);
         if (typeof resolved === 'function')
             return resolved;
         if (typeof resolved.default === 'function')

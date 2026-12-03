@@ -8,7 +8,7 @@ export { app } from './src/core/helpers/app.js';
 export { auth } from './src/core/helpers/auth.js';
 export { default as App } from './src/core/bootstrap/app.js';
 // Bundle nạp rời (theme / gói mở rộng)
-export { defineBundle, loadBundles, mergeBundles, bootBundles } from './src/core/bootstrap/bundle.js';
+export { defineBundle, loadBundles, mergeBundles, bootBundles, applyBundleCss } from './src/core/bootstrap/bundle.js';
 // Service Provider — lớp base + hằng tên, để app và theme viết provider của mình.
 // KHÔNG export thì cả tính năng "người dùng thêm provider" chỉ dùng được nội bộ.
 export { ServiceProvider } from './src/core/bootstrap/providers/ServiceProvider.js';
@@ -32,6 +32,7 @@ export { HeadService } from './src/core/services/HeadService.js';
 export { Devtools, devtools, inspector } from './src/core/devtools/index.js';
 // View System
 export { View, ViewController, ViewManager, ViewState, StateManager, LoopContext } from './src/core/view/index.js';
+export { isViewDescriptor, viewFactoryFromDescriptor } from './src/core/view/ViewDescriptor.js';
 export { ResourceScope } from './src/core/view/ResourceScope.js';
 // Router
 export { Router, ActiveRoute, HrefError, useRoute, useParams, useQuery } from './src/core/routers/Router.js';

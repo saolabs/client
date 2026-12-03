@@ -1,3 +1,15 @@
+# Saola Client v1.14.0
+
+Views no longer have to import the runtime or extend its classes.
+
+- **View descriptors** (`ViewDescriptor`, `isViewDescriptor`, `viewFactoryFromDescriptor`): a module can export a plain object `{ path, type?, config?, setup({ App, view, data, systemData }) }` with no `import` from `@saolabs/client` and no `extends`. The runtime owns `View` and `ViewController`, builds a new View per call (same instance rules as compiled factories: own state, own view id, one controller class per view) and passes `App` at run time. `ViewManager.registerView`, `setViewRegistry` and a lazy `import()` that resolves to `{ default: descriptor }` all accept descriptors; factory functions keep working. A bundle built separately (a theme, a zip installed from the admin) cannot pull in a second copy of the runtime, so it needs neither `external` nor an import map. Pairs with `saola/compiler` 3.11 (`viewFormat: descriptor`) and `@saolabs/builder` 1.9.
+- **Bundle `css`**: a bundle manifest may declare `css: string[]`. `loadBundles` merges them in bundle order (app, then theme) without duplicates and `applyBundleCss` appends one `<link rel="stylesheet">` each to `<head>` before `App.init`, so a theme overrides the app. A link the server already printed in the HTML is reused; a stylesheet that fails or takes more than 5 seconds does not block boot.
+- `applyBundleCss`, `isViewDescriptor`, `viewFactoryFromDescriptor` and the `ViewDescriptor` type are exported from the package entry.
+
+No behaviour change for views compiled by earlier compilers.
+
+Validation: 757 of 758 client tests pass (107 files). `tests/compiled/admin-settings.test.ts` fails the same way on `main` without this release's changes (checked by stashing them), so it is not caused by this release. TypeScript build and packed consumer export checks pass. Browser gate in `saola/` (`test:e2e`) with this client: 76 passed, 7 skipped (the demo-theme suite, which needs the demo theme active); two theme suites (aurora `/ping`, demo `/abc`) exercise descriptor views through SSR hydration, SPA navigation and events.
+
 # Saola Client v1.13.1
 
 - `App.Router.href()` honors route-level domain overrides supplied by `saola/core` 2.13.1, including links to a module on a different host within the current context.

@@ -22,7 +22,7 @@ export function defineBundle(bundle) {
     return bundle;
 }
 function emptyMerged() {
-    return { providers: [], services: {}, helpers: {}, views: {}, boots: [], loaded: [], failed: [] };
+    return { providers: [], services: {}, helpers: {}, views: {}, css: [], boots: [], loaded: [], failed: [] };
 }
 /** `A.B` phủ chính nó và `A.B.x`. */
 function covered(list, key) {
@@ -101,6 +101,9 @@ export function mergeBundles(bundles, opts = {}) {
             Object.assign(out.helpers, bundle.helpers);
         if (bundle.views)
             Object.assign(out.views, bundle.views);
+        for (const url of bundle.css ?? [])
+            if (!out.css.includes(url))
+                out.css.push(url);
         if (bundle.middleware)
             (out.middleware ?? (out.middleware = [])).push(bundle.middleware);
         for (const [group, map] of [['services', bundle.services], ['helpers', bundle.helpers], ['views', bundle.views]]) {
@@ -184,5 +187,37 @@ export function bootBundles(merged, app) {
             logger.error('[Bundle] boot() ném lỗi:', err);
         }
     }
+}
+const sameHref = (a, b) => {
+    try {
+        return new URL(a, document.baseURI).href === new URL(b, document.baseURI).href;
+    }
+    catch {
+        return a === b;
+    }
+};
+/**
+ * Gắn css của bundle vào `<head>` theo thứ tự mảng, sau mọi stylesheet đang có (theme đè app).
+ * Link đã có sẵn (SSR phát trong HTML) thì dùng lại, không tải đôi. Resolve khi mọi link tải xong
+ * hoặc lỗi hoặc quá `timeoutMs` — css hỏng/chậm không được chặn boot.
+ */
+export function applyBundleCss(urls, timeoutMs = 5000) {
+    if (typeof document === 'undefined' || !urls?.length)
+        return Promise.resolve();
+    const existing = Array.from(document.querySelectorAll('link[rel="stylesheet"]'));
+    const waits = [];
+    for (const url of urls) {
+        if (existing.some(l => sameHref(l.getAttribute('href') ?? '', url)))
+            continue;
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = url;
+        link.setAttribute('data-saola-bundle-css', '');
+        waits.push(new Promise(done => { link.onload = link.onerror = () => done(); }));
+        document.head.appendChild(link);
+    }
+    if (!waits.length)
+        return Promise.resolve();
+    return Promise.race([Promise.all(waits).then(() => { }), new Promise(r => setTimeout(r, timeoutMs))]);
 }
 //# sourceMappingURL=bundle.js.map

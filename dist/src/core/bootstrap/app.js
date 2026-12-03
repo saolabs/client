@@ -1,7 +1,7 @@
 import { app } from "../helpers/app.js";
 import { buildDefaultProviders, resolveProviderOrder } from "./providers/index.js";
 import { readSSRBoot, readBootConfig, mergeBootConfig } from "./ssr.js";
-import { bootBundles, loadBundles } from "./bundle.js";
+import { applyBundleCss, bootBundles, loadBundles } from "./bundle.js";
 const App = app();
 // ⚠️ Flags PHẢI dùng isOne=false để có thể cập nhật sau init/start
 App.set('isInitialized', false);
@@ -107,6 +107,7 @@ App.setMethod('start', async function (config) {
             bundleKinds: cfg.bundleKinds,
             initialBundle: cfg.strictBundles ? { name: 'application source', services: cfg.services, helpers: cfg.helpers, providers: cfg.providers } : undefined,
         });
+        await applyBundleCss(bundles.css);
         cfg.view = {
             ...(cfg.view || {}),
             // Bundle nạp sau ĐÈ registry của app — đúng ngữ nghĩa overlay theme.

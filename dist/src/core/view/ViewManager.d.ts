@@ -16,6 +16,7 @@
  *   - Element tree rendering → ViewController.render()
  *   - Section system → Block/BlockOutlet
  */
+import { type ViewDescriptor } from "./ViewDescriptor.js";
 import type { ApplicationInterface } from "../contracts/ApplicationInterface.js";
 import { ActiveRouteInterface, RouterNavigationType } from "../contracts/RouterInterface.js";
 import { HtmlInterface } from "../contracts/utils.js";
@@ -164,11 +165,13 @@ export declare class ViewManager implements ViewManagerInterface {
      *   'layouts.main': () => import('./views/layouts/main.js'),
      * });
      */
-    setViewRegistry(registry: Record<string, ((...args: any[]) => any) | (() => Promise<any>)>): void;
+    setViewRegistry(registry: Record<string, ((...args: any[]) => any) | (() => Promise<any>) | ViewDescriptor>): void;
+    /** View mô tả thuần dữ liệu (không import runtime) → factory; mọi dạng khác giữ nguyên. */
+    private adaptViewEntry;
     /**
      * Register a single view module.
      */
-    registerView(name: string, loader: ((...args: any[]) => any) | (() => Promise<any>)): void;
+    registerView(name: string, loader: ((...args: any[]) => any) | (() => Promise<any>) | ViewDescriptor): void;
     /**
      * Initialize the ViewManager.
      */

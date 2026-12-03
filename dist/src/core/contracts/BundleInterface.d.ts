@@ -24,6 +24,11 @@ export interface SaolaBundle {
     /** { 'dot.path': factory } → View.setViewRegistry(). Nạp sau ĐÈ nạp trước. */
     views?: Record<string, ViewFactory>;
     /**
+     * URL stylesheet của bundle (css của app, css của theme…). Gắn `<link>` theo ĐÚNG thứ tự
+     * merge, nên theme đứng sau app và đè được app. Link SSR đã phát sẵn trong HTML thì bỏ qua.
+     */
+    css?: string[];
+    /**
      * Khoá (service/helper/view) bundle này CỐ Ý thay của bundle trước. Chỉ có hiệu
      * lực ở chế độ strict và chỉ khi khoá nằm trong `overridable` của context.
      */
@@ -61,6 +66,8 @@ export interface MergedBundles {
     services: Record<string, any>;
     helpers: Record<string, any>;
     views: Record<string, ViewFactory>;
+    /** URL css đã khử trùng, theo thứ tự merge. */
+    css: string[];
     boots: Array<(app: ApplicationInterface) => void>;
     /** Optional for compatibility with previously materialized bundle manifests. */
     middleware?: ClientMiddlewareConfig[];
