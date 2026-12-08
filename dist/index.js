@@ -24,6 +24,7 @@ export { AuthService } from './src/core/services/AuthService.js';
 export { AuthClient } from './src/core/services/AuthClient.js';
 export { BearerAuthClient, MemoryTokenStorage } from './src/core/services/BearerAuthClient.js';
 export { KeychainTokenStorage } from './src/core/services/KeychainTokenStorage.js';
+export { ElectronSafeStorage } from './src/core/services/ElectronSafeStorage.js';
 export { trackDependency } from './src/core/services/ReactiveDependency.js';
 export { BlockManagerService, BlockManager } from './src/core/services/BlockManager.js';
 export { MarkerRegistry, MarkerRegistryService } from './src/core/services/MarkerRegistry.js';

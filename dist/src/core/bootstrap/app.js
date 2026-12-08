@@ -1,4 +1,5 @@
 import { KeychainTokenStorage } from '../services/KeychainTokenStorage.js';
+import { ElectronSafeStorage } from '../services/ElectronSafeStorage.js';
 import { app } from "../helpers/app.js";
 import { buildDefaultProviders, resolveProviderOrder } from "./providers/index.js";
 import { readSSRBoot, readBootConfig, mergeBootConfig } from "./ssr.js";
@@ -124,7 +125,7 @@ App.setMethod('start', async function (config) {
         if (cfg.auth?.mode === 'bearer') {
             const apiUrl = cfg.auth.apiUrl || cfg.api?.baseUrl || window.location.origin;
             // In a Tauri app the tokens go to the OS keychain; elsewhere (or if the app passes its own storage) they stay in memory.
-            bearer = App.Auth.useBearer({ apiUrl, storage: KeychainTokenStorage.detect() ?? undefined, ...cfg.auth.options });
+            bearer = App.Auth.useBearer({ apiUrl, storage: KeychainTokenStorage.detect() ?? ElectronSafeStorage.detect() ?? undefined, ...cfg.auth.options });
         }
     }
     // Pick up a stored token (the guest snapshot when there is none, or the server is gone) before the first render.
