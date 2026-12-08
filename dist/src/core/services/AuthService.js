@@ -1,11 +1,12 @@
 import { trackDependency } from './ReactiveDependency.js';
 import { AuthClient } from './AuthClient.js';
+import { BearerAuthClient } from './BearerAuthClient.js';
 /** Client view of server authentication. login/logout record successful server actions; they make no HTTP requests. */
 export class AuthService {
     constructor(user = null, defaultGuard = 'web', context, guardName = null) {
         this.context = context ?? {
             defaultGuard, users: new Map([[defaultGuard, AuthService.copyUser(user)]]),
-            instances: new Map(), listeners: new Set(), revision: 0, transitions: 0,
+            instances: new Map(), listeners: new Set(), revision: 0, transitions: 0, lastUnauthorizedCheck: 0,
         };
         this.guardName = guardName;
     }
@@ -17,6 +18,40 @@ export class AuthService {
     }
     get revision() { return this.context.revision; }
     get client() { var _a; return (_a = this.context).client ?? (_a.client = new AuthClient(this)); }
+    get defaultGuard() { return this.context.defaultGuard; }
+    /** Switch this app to token transport (no cookie, no CSRF); see {@link BearerAuthClient}. */
+    useBearer(config) {
+        this.context.client?.destroy();
+        const client = new BearerAuthClient(this, config);
+        this.context.client = client;
+        return client;
+    }
+    /** The bearer token a request to `url` must carry, if any. Never set for cookie sessions. */
+    bearerFor(url) {
+        const client = this.context.client;
+        return client instanceof BearerAuthClient ? client.bearerFor(url) : null;
+    }
+    /**
+     * A request answered 401/419 while a user was signed in: ask the server who we are. If the session is gone the answer
+     * arrives as a normal `sync` (logout event), so nothing fails silently. At most once per 2 s.
+     */
+    reportUnauthorized() {
+        if (this.context.transitions > 0 || this.user() === null)
+            return;
+        const now = Date.now();
+        if (now - this.context.lastUnauthorizedCheck < 2000)
+            return;
+        this.context.lastUnauthorizedCheck = now;
+        const client = this.context.client;
+        if (client?.available)
+            void client.refresh().catch(() => { });
+    }
+    /** Before a request to `url`: a token app swaps an access token that is about to expire. Cookie apps do nothing. */
+    beforeRequest(url) {
+        const client = this.context.client;
+        // Returns nothing (not a resolved promise) in the common case, so a request is not delayed by an extra tick.
+        return client instanceof BearerAuthClient && client.owns(url) && client.needsRotation() ? client.ensureFresh() : undefined;
+    }
     get isTransitioning() { return this.context.transitions > 0; }
     /** Internal transport barrier: page responses cannot overwrite an in-flight login/logout. */
     beginClientTransition() {

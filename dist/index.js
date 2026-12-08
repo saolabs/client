@@ -22,6 +22,8 @@ export { LoggerService } from './src/core/services/LoggerService.js';
 export { HelperService, CollectionProxy } from './src/core/services/HelperService.js';
 export { AuthService } from './src/core/services/AuthService.js';
 export { AuthClient } from './src/core/services/AuthClient.js';
+export { BearerAuthClient, MemoryTokenStorage } from './src/core/services/BearerAuthClient.js';
+export { KeychainTokenStorage } from './src/core/services/KeychainTokenStorage.js';
 export { trackDependency } from './src/core/services/ReactiveDependency.js';
 export { BlockManagerService, BlockManager } from './src/core/services/BlockManager.js';
 export { MarkerRegistry, MarkerRegistryService } from './src/core/services/MarkerRegistry.js';

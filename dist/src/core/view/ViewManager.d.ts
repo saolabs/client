@@ -433,6 +433,8 @@ export declare class ViewManager implements ViewManagerInterface {
     getLayoutChain(): ViewInterface[];
     /** Còn SSR boot chưa consume? (route đầu tiên nên hydrate thay vì mount) */
     hasSSRBoot(): boolean;
+    /** The page the server rendered, before it is consumed: what a URL outside the route table (a 404) still hydrates. */
+    ssrBootView(): string | null;
     /**
      * Lấy viewId SSR cho một view name nếu nó là entry server đã render, rồi
      * CONSUME (xoá) — đảm bảo chỉ route ĐẦU TIÊN hydrate; navigate sau là CSR.

@@ -1,3 +1,15 @@
+# Saola Client v1.15.0
+
+Auth for dist and app builds, and `href()` across origins.
+
+- **`App.Router.href()` across origins**: the router reads `origins` (`{ context: { url, hash? } }`) from the boot config. A dist build resolves links to the same context as relative paths and to other contexts / `api` as full URLs from `productionUrl` / `apiUrl`, so views never carry an origin. Boot config `origins` and `auth` now survive SSR bootstrap.
+- **Bearer sessions with rotating refresh** (`BearerAuthClient`): a short-lived access token plus a refresh token spent on every use. The client rotates before expiry, adopts a concurrent rotation from another tab (409) by re-reading storage, and drops the session on a replayed or invalid refresh. Tokens persist as `{a, r, e}` JSON in a `TokenStorage`. `app.ts` turns it on when the boot config says `auth.mode: 'bearer'` and restores the session before the router starts. Pairs with `saola-kit` refresh tokens (`POST /auth/refresh`).
+- **`refreshCookie`** (`BearerAuthConfig`, `auth.options.refreshCookie`): for an app on the API's own site, the refresh token stays in an HttpOnly cookie the server sets (header `x-saola-refresh: cookie`, `credentials: 'include'`); only the access token is in memory and a reload restores it from the cookie.
+- **`KeychainTokenStorage`**: inside Tauri (`__TAURI_INTERNALS__`) the tokens live in the OS keychain through the `secure_get` / `secure_set` / `secure_delete` commands; a keychain failure keeps the session in memory for that run and logs one warning. Browsers keep memory only unless `auth.options.storage` is given. Exported from the package entry.
+- **`AuthTabSync`** (cookie web pages): a logout or expired session in another tab is noticed on focus, on a 401/419 from `HttpService`, and when page data says the user is gone, so the tab no longer fails silently on back/forward or the next link. Throttled; `shared('authSync') === false` turns it off. `AuthService` gains `reportUnauthorized()`, and `beforeRequest()` may return a promise to await.
+
+Validation: tests for origins, rotation, replay, keychain and tab sync; `tests/compiled/admin-settings.test.ts` still fails as on `main` (unrelated).
+
 # Saola Client v1.14.0
 
 Views no longer have to import the runtime or extend its classes.

@@ -1,4 +1,5 @@
 import { AuthClient } from './AuthClient.js';
+import { BearerAuthClient, type BearerAuthConfig } from './BearerAuthClient.js';
 export type AuthUser = Readonly<{
     id: string | number;
     [key: string]: any;
@@ -28,8 +29,9 @@ type Context = {
         callback: Listener;
     }>;
     revision: number;
-    client?: AuthClient;
+    client?: AuthClient | BearerAuthClient;
     transitions: number;
+    lastUnauthorizedCheck: number;
 };
 /** Client view of server authentication. login/logout record successful server actions; they make no HTTP requests. */
 export declare class AuthService {
@@ -38,7 +40,19 @@ export declare class AuthService {
     constructor(user?: AuthUser | null, defaultGuard?: string, context?: Context, guardName?: string | null);
     static fromSnapshot(snapshot?: unknown): AuthService;
     get revision(): number;
-    get client(): AuthClient;
+    get client(): AuthClient | BearerAuthClient;
+    get defaultGuard(): string;
+    /** Switch this app to token transport (no cookie, no CSRF); see {@link BearerAuthClient}. */
+    useBearer(config: BearerAuthConfig): BearerAuthClient;
+    /** The bearer token a request to `url` must carry, if any. Never set for cookie sessions. */
+    bearerFor(url: URL): string | null;
+    /**
+     * A request answered 401/419 while a user was signed in: ask the server who we are. If the session is gone the answer
+     * arrives as a normal `sync` (logout event), so nothing fails silently. At most once per 2 s.
+     */
+    reportUnauthorized(): void;
+    /** Before a request to `url`: a token app swaps an access token that is about to expire. Cookie apps do nothing. */
+    beforeRequest(url: URL): Promise<void> | undefined;
     get isTransitioning(): boolean;
     /** Internal transport barrier: page responses cannot overwrite an in-flight login/logout. */
     beginClientTransition(): () => void;

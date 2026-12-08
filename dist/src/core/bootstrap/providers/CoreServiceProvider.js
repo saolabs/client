@@ -1,6 +1,7 @@
 import { MarkerRegistry } from "../../services/index.js";
 import { EventService } from "../../services/EventService.js";
 import { HttpService } from "../../services/HttpService.js";
+import { AuthTabSync } from '../../services/AuthTabSync.js';
 import { AuthService } from "../../services/AuthService.js";
 import { StoreService } from "../../services/StoreService.js";
 import HeadService from "../../services/HeadService.js";
@@ -18,9 +19,15 @@ export class CoreServiceProvider extends ServiceProvider {
         if (snapshot !== undefined)
             auth.initialize(snapshot);
         const authClient = this.app.shared('authClient');
-        if (authClient !== undefined)
+        const bearer = this.app.shared('authBearer');
+        if (bearer !== undefined)
+            void auth.useBearer(bearer).restore().catch(() => { });
+        else if (authClient !== undefined)
             auth.client.configure(authClient);
         this.app.set('Auth', auth, true);
+        // Cookie sessions: notice a logout/login in another tab, an expired session or a restored back-forward page.
+        if (bearer === undefined && authClient !== undefined && this.app.shared('authSync') !== false)
+            new AuthTabSync(auth).start();
         this.app.set("Store", StoreService.instance(), true);
         this.app.set("Storage", StoreService.instance(), true);
         this.app.set("Event", EventService.instance(), true);

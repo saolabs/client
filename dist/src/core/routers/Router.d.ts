@@ -72,6 +72,15 @@ export interface RouterConfig {
     }>;
     /** Primary origin for host-less contexts seen from a claimed host (`sao.primary_host`, else APP_URL). */
     primary?: string;
+    /**
+     * Where each context is served in this build (static/Tauri/mobile dist, from `productionUrl` / `apiUrl`): href() to another
+     * context is `url` + path (`hash`: `url/#path` for a hash-router SPA); the same context stays a relative path.
+     * When a context is listed here its host rules above are not used for links to it.
+     */
+    origins?: Record<string, {
+        url: string;
+        hash?: boolean;
+    }>;
 }
 export interface HrefOptions {
     /** Always an absolute URL, even in the same context. */
@@ -142,6 +151,7 @@ export declare class Router {
     private links;
     private contexts;
     private primary;
+    private origins;
     private hrefIndex;
     /** State */
     private isStarted;

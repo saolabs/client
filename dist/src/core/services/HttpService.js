@@ -156,6 +156,19 @@ export class HttpService {
                 if (!explicit && token)
                     headers['X-CSRF-TOKEN'] = token;
             }
+            const fresh = auth?.beforeRequest(urlObj);
+            if (fresh)
+                await fresh;
+            // Token apps: the token goes only to its own API origin, and no ambient cookie rides along.
+            const bearer = auth?.bearerFor(urlObj) ?? null;
+            if (bearer) {
+                const headers = config.headers ?? (config.headers = {});
+                for (const key of Object.keys(headers))
+                    if (['x-csrf-token', 'x-xsrf-token', 'authorization'].includes(key.toLowerCase()))
+                        delete headers[key];
+                headers.Authorization = `Bearer ${bearer}`;
+                config.credentials = 'omit';
+            }
             const raw = await fetch(fullUrl, config);
             const responseData = await raw.json().catch(() => ({}));
             controller.signal.throwIfAborted();
@@ -201,6 +214,9 @@ export class HttpService {
                     response = await i.response(response);
             }
             controller.signal.throwIfAborted();
+            if ((raw.status === 401 || raw.status === 419) && auth
+                && (bearer || (typeof window !== 'undefined' && urlObj.origin === window.location.origin)))
+                auth.reportUnauthorized();
             if (!raw.ok) {
                 // Ưu tiên message của server (Laravel 422 trả "The email field is
                 // required."): caller nào cũng in `err.message`, mà "HTTP 422

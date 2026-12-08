@@ -719,7 +719,7 @@ export class ViewManager {
                 }
                 // Fire-and-forget: fetch data → re-render → swap skeleton → main
                 this.pendingAsyncRenders++;
-                Http.get(fetchUrl, this.fetchOptions).then(async (response) => {
+                Http.get(fetchUrl, undefined, this.fetchOptions).then(async (response) => {
                     // Route mới hoặc manager teardown đã bắt đầu: tuyệt đối không
                     // render/mount kết quả cũ trở lại root DOM.
                     if (renderGeneration !== this.navigationGeneration
@@ -801,7 +801,7 @@ export class ViewManager {
             // ── Case 3: Có async + không prerender → await fetch rồi render ──
             let asyncData = {};
             try {
-                const response = await Http.get(fetchUrl, this.fetchOptions);
+                const response = await Http.get(fetchUrl, undefined, this.fetchOptions);
                 if (!this.isNavigationCurrent(navigationGeneration))
                     return this.createRenderPageViewCancelled(view);
                 asyncData = this.extractAsyncData(response);
@@ -1551,6 +1551,10 @@ export class ViewManager {
     /** Còn SSR boot chưa consume? (route đầu tiên nên hydrate thay vì mount) */
     hasSSRBoot() {
         return this.ssrBoot !== null;
+    }
+    /** The page the server rendered, before it is consumed: what a URL outside the route table (a 404) still hydrates. */
+    ssrBootView() {
+        return this.ssrBoot?.view ?? null;
     }
     /**
      * Lấy viewId SSR cho một view name nếu nó là entry server đã render, rồi

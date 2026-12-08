@@ -110,6 +110,7 @@ export class Router {
         this.links = {};
         this.contexts = {};
         this.primary = '';
+        this.origins = {};
         this.hrefIndex = null;
         /** State */
         this.isStarted = false;
@@ -289,6 +290,8 @@ export class Router {
             this.contexts = config.contexts;
         if (config.primary)
             this.primary = config.primary;
+        if (config.origins)
+            this.origins = config.origins;
         this.hrefIndex = null;
         // MỘT danh sách thôi. Server từng phát cả `routes` (chỉ route có
         // component) lẫn `allRoutes` (đủ) — tập con của nhau, nên đăng ký cả
@@ -427,6 +430,12 @@ export class Router {
         const path = hrefPath(pattern, params, key => {
             throw new HrefError(`Missing required parameter for route «${full}»: ${key}.`);
         });
+        const origin = target !== null ? this.origins[target] : undefined;
+        if (origin) {
+            if (target === current && !options.absolute)
+                return path;
+            return origin.url.replace(/\/+$/, '') + (origin.hash ? '/#' : '') + path;
+        }
         const targetHosts = hosts ?? (target !== null ? this.contexts[target]?.hosts : undefined) ?? [];
         const host = here.hostname.toLowerCase();
         const sameHost = targetHosts.length === 0 || targetHosts.includes(host);
@@ -725,10 +734,24 @@ export class Router {
             // popstate/hashchange echo về đúng URI đang đứng → bỏ qua
             if (type === 'pop' && uri === this.currentUri)
                 return;
-            const match = this.matchRoute(normalizedPath);
+            let match = this.matchRoute(normalizedPath);
             if (!match) {
-                console.warn(`[Router] No route matched: ${path}`);
-                return;
+                // Not a page of this context. The first page is whatever the server answered for that URL (its 404, an
+                // error page): hydrate that view. A navigation goes to the server, which knows the other contexts'
+                // pages and answers the rest with its 404 — swallowing the click left the person on the old page.
+                const served = type === 'initial' ? (this.viewManager ?? this.App?.View)?.ssrBootView?.() : null;
+                if (served) {
+                    match = { route: { path: normalizedPath, component: served, view: served, params: {} }, params: {} };
+                }
+                else {
+                    if (type === 'initial' || this.mode !== 'history')
+                        console.warn(`[Router] No route matched: ${path}`);
+                    else if (type === 'pop')
+                        window.location.replace(path);
+                    else
+                        window.location.assign(path);
+                    return;
+                }
             }
             const { route: matchedRoute, params } = match;
             let route = matchedRoute;
