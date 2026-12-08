@@ -32,6 +32,7 @@ export { AuthClient } from './src/core/services/AuthClient.js';
 export { BearerAuthClient, MemoryTokenStorage } from './src/core/services/BearerAuthClient.js';
 export type { BearerAuthConfig, TokenStorage } from './src/core/services/BearerAuthClient.js';
 export { KeychainTokenStorage } from './src/core/services/KeychainTokenStorage.js';
+export { ElectronSafeStorage, type SecureStorageBridge } from './src/core/services/ElectronSafeStorage.js';
 export type { AuthClientConfig, AuthClientOptions, AuthProviderInfo } from './src/core/services/AuthClient.js';
 export { trackDependency } from './src/core/services/ReactiveDependency.js';
 export type { ReactiveDependency } from './src/core/services/ReactiveDependency.js';

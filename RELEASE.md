@@ -1,3 +1,7 @@
+# Saola Client v1.16.0 (unreleased)
+
+- **`ElectronSafeStorage`**: inside an Electron app whose preload exposes `window.saolaSecureStorage` (`get`/`set`/`delete`), the bearer session persists through Electron's `safeStorage` (OS keychain encryption) and is picked up automatically, like `KeychainTokenStorage` under Tauri. A failing bridge keeps the session in memory for that run and logs one warning. Sample shell: `@saolabs/builder` `examples/electron-shell`. Exported from the package entry with the `SecureStorageBridge` type.
+
 # Saola Client v1.15.0
 
 Auth for dist and app builds, and `href()` across origins.
