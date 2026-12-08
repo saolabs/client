@@ -76,6 +76,10 @@ export function readBootConfig(): Record<string, any> | null {
     if (typeof cfg.view?.dataEndpoint === 'string') view.dataEndpoint = cfg.view.dataEndpoint;
     if (cfg.view?.fetchOptions && typeof cfg.view.fetchOptions === 'object') view.fetchOptions = cfg.view.fetchOptions;
     if (cfg.api && typeof cfg.api === 'object') out.api = cfg.api;
+    // Dist builds (sao-dist) choose the token transport; a server-rendered page never sends this.
+    if (cfg.auth && (cfg.auth.mode === 'bearer' || cfg.auth.mode === 'cookie')) {
+        out.auth = { mode: cfg.auth.mode, ...(typeof cfg.auth.apiUrl === 'string' ? { apiUrl: cfg.auth.apiUrl } : {}), ...(cfg.auth.options && typeof cfg.auth.options === 'object' ? { options: cfg.auth.options } : {}) };
+    }
 
     if (cfg.view?.systemData && typeof cfg.view.systemData === 'object') {
         view.systemData = cfg.view.systemData;
@@ -119,6 +123,7 @@ export function readBootConfig(): Record<string, any> | null {
             ...(cfg.router?.links && typeof cfg.router.links === 'object' ? { links: cfg.router.links } : {}),
             ...(cfg.router?.contexts && typeof cfg.router.contexts === 'object' ? { contexts: cfg.router.contexts } : {}),
             ...(typeof cfg.router?.primary === 'string' ? { primary: cfg.router.primary } : {}),
+            ...(cfg.router?.origins && typeof cfg.router.origins === 'object' ? { origins: cfg.router.origins } : {}),
         };
     }
 

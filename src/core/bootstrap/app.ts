@@ -1,3 +1,4 @@
+import { KeychainTokenStorage } from '../services/KeychainTokenStorage.js';
 import { ApplicationInterface } from "../contracts/ApplicationInterface.js";
 import { app } from "../helpers/app.js";
 import { Router } from "../routers/index.js";
@@ -93,6 +94,7 @@ App.setMethod('start', async function (config?: Record<string, any>) {
         return;
     }
     let bundles: MergedBundles | null = null;
+    let bearer: ReturnType<typeof App.Auth.useBearer> | null = null;
     if (!App.isInitialized) {
         // Config app truyền có ưu tiên hơn boot config (window.APP_CONFIGS:
         // routes + container từ server). Thiếu APP_CONFIGS → chỉ dùng config app.
@@ -130,7 +132,15 @@ App.setMethod('start', async function (config?: Record<string, any>) {
 
         App.init(cfg);
         bootBundles(bundles, App);
+        // A dist build (static/Tauri/mobile) has no cookie session: `sao-dist` sets auth.mode = 'bearer'. SSR pages never do.
+        if (cfg.auth?.mode === 'bearer') {
+            const apiUrl = cfg.auth.apiUrl || cfg.api?.baseUrl || window.location.origin;
+            // In a Tauri app the tokens go to the OS keychain; elsewhere (or if the app passes its own storage) they stay in memory.
+            bearer = App.Auth.useBearer({ apiUrl, storage: KeychainTokenStorage.detect() ?? undefined, ...cfg.auth.options });
+        }
     }
+    // Pick up a stored token (the guest snapshot when there is none, or the server is gone) before the first render.
+    if (bearer) await bearer.restore().catch(() => {});
 
     // Sau init (View/Router/Helper đã có), TRƯỚC khi render: chỗ duy nhất mà
     // mã ngoài cắm vào được mà chắc chắn kịp.

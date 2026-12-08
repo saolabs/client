@@ -9,7 +9,7 @@
  *
  * Tham chiếu: RUNTIME_CONTRACT.md §6, bootstrap/ssr.ts, ViewManager.consumeSSRViewId
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Router } from '../../src/core/routers/Router';
 import { ViewManager } from '../../src/core/view/ViewManager';
 import { View } from '../../src/core/view/View';
@@ -302,5 +302,35 @@ describe('Router boot hydration', () => {
 
         expect(container.querySelector('#about-page')).not.toBeNull();
         expect(container.textContent).toContain('About Page');
+    });
+
+    it('URL ngoài bảng route (404 của server) → vẫn hydrate view server đã render', async () => {
+        window.history.pushState({}, '', '/khong-co');
+        const ssrHome = container.querySelector('#home-page')!;
+
+        router.start();
+        await frame();
+
+        expect(container.querySelector('#home-page')).toBe(ssrHome);
+        expect(vm.hasSSRBoot()).toBe(false);
+        container.querySelector('button')!.click();
+        await frame();
+        expect(container.querySelector('h1')!.textContent).toContain('1');
+    });
+
+    it('điều hướng tới path ngoài bảng route → tải trang thật (server trả lời), không nuốt click', async () => {
+        router.start();
+        await frame();
+        const assign = vi.fn();
+        const real = window.location;
+        vi.stubGlobal('location', { ...real, href: real.href, pathname: real.pathname, search: '', hash: '', assign, replace: vi.fn() });
+        try {
+            router.navigate('/about.html');
+            await frame();
+            expect(assign).toHaveBeenCalledWith('/about.html');
+            expect(container.querySelector('#home-page')).not.toBeNull();
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 });

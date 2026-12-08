@@ -1,5 +1,6 @@
 import { trackDependency } from './ReactiveDependency.js';
 import { AuthClient } from './AuthClient.js';
+import { BearerAuthClient, type BearerAuthConfig } from './BearerAuthClient.js';
 
 export type AuthUser = Readonly<{ id: string | number; [key: string]: any }>;
 export interface AuthSnapshot {
@@ -21,8 +22,9 @@ type Context = {
     instances: Map<string, AuthService>;
     listeners: Set<{ guard: string | null; event: AuthEvent; callback: Listener }>;
     revision: number;
-    client?: AuthClient;
+    client?: AuthClient | BearerAuthClient;
     transitions: number;
+    lastUnauthorizedCheck: number;
 };
 
 /** Client view of server authentication. login/logout record successful server actions; they make no HTTP requests. */
@@ -33,7 +35,7 @@ export class AuthService {
     constructor(user: AuthUser | null = null, defaultGuard = 'web', context?: Context, guardName: string | null = null) {
         this.context = context ?? {
             defaultGuard, users: new Map([[defaultGuard, AuthService.copyUser(user)]]),
-            instances: new Map(), listeners: new Set(), revision: 0, transitions: 0,
+            instances: new Map(), listeners: new Set(), revision: 0, transitions: 0, lastUnauthorizedCheck: 0,
         };
         this.guardName = guardName;
     }
@@ -45,7 +47,38 @@ export class AuthService {
     }
 
     get revision(): number { return this.context.revision; }
-    get client(): AuthClient { return this.context.client ??= new AuthClient(this); }
+    get client(): AuthClient | BearerAuthClient { return this.context.client ??= new AuthClient(this); }
+    get defaultGuard(): string { return this.context.defaultGuard; }
+    /** Switch this app to token transport (no cookie, no CSRF); see {@link BearerAuthClient}. */
+    useBearer(config: BearerAuthConfig): BearerAuthClient {
+        this.context.client?.destroy();
+        const client = new BearerAuthClient(this, config);
+        this.context.client = client;
+        return client;
+    }
+    /** The bearer token a request to `url` must carry, if any. Never set for cookie sessions. */
+    bearerFor(url: URL): string | null {
+        const client = this.context.client;
+        return client instanceof BearerAuthClient ? client.bearerFor(url) : null;
+    }
+    /**
+     * A request answered 401/419 while a user was signed in: ask the server who we are. If the session is gone the answer
+     * arrives as a normal `sync` (logout event), so nothing fails silently. At most once per 2 s.
+     */
+    reportUnauthorized(): void {
+        if (this.context.transitions > 0 || this.user() === null) return;
+        const now = Date.now();
+        if (now - this.context.lastUnauthorizedCheck < 2000) return;
+        this.context.lastUnauthorizedCheck = now;
+        const client = this.context.client;
+        if (client?.available) void client.refresh().catch(() => {});
+    }
+    /** Before a request to `url`: a token app swaps an access token that is about to expire. Cookie apps do nothing. */
+    beforeRequest(url: URL): Promise<void> | undefined {
+        const client = this.context.client;
+        // Returns nothing (not a resolved promise) in the common case, so a request is not delayed by an extra tick.
+        return client instanceof BearerAuthClient && client.owns(url) && client.needsRotation() ? client.ensureFresh() : undefined;
+    }
     get isTransitioning(): boolean { return this.context.transitions > 0; }
     /** Internal transport barrier: page responses cannot overwrite an in-flight login/logout. */
     beginClientTransition(): () => void {

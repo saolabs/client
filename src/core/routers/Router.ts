@@ -78,6 +78,12 @@ export interface RouterConfig {
     contexts?: Record<string, { as?: string; hosts?: string[] }>;
     /** Primary origin for host-less contexts seen from a claimed host (`sao.primary_host`, else APP_URL). */
     primary?: string;
+    /**
+     * Where each context is served in this build (static/Tauri/mobile dist, from `productionUrl` / `apiUrl`): href() to another
+     * context is `url` + path (`hash`: `url/#path` for a hash-router SPA); the same context stays a relative path.
+     * When a context is listed here its host rules above are not used for links to it.
+     */
+    origins?: Record<string, { url: string; hash?: boolean }>;
 }
 
 export interface HrefOptions {
@@ -219,6 +225,7 @@ export class Router {
     private links: NonNullable<RouterConfig['links']> = {};
     private contexts: Record<string, { as?: string; hosts?: string[] }> = {};
     private primary = '';
+    private origins: Record<string, { url: string; hash?: boolean }> = {};
     private hrefIndex: { routes: Map<string, HrefTarget>; short: Map<string, string[]> } | null = null;
 
     /** State */
@@ -414,6 +421,7 @@ export class Router {
         if (config.links) this.links = config.links;
         if (config.contexts) this.contexts = config.contexts;
         if (config.primary) this.primary = config.primary;
+        if (config.origins) this.origins = config.origins;
         this.hrefIndex = null;
         // MỘT danh sách thôi. Server từng phát cả `routes` (chỉ route có
         // component) lẫn `allRoutes` (đủ) — tập con của nhau, nên đăng ký cả
@@ -556,6 +564,12 @@ export class Router {
         const path = hrefPath(pattern, params, key => {
             throw new HrefError(`Missing required parameter for route «${full}»: ${key}.`);
         });
+
+        const origin = target !== null ? this.origins[target] : undefined;
+        if (origin) {
+            if (target === current && !options.absolute) return path;
+            return origin.url.replace(/\/+$/, '') + (origin.hash ? '/#' : '') + path;
+        }
 
         const targetHosts = hosts ?? (target !== null ? this.contexts[target]?.hosts : undefined) ?? [];
         const host = here.hostname.toLowerCase();
@@ -889,10 +903,20 @@ export class Router {
             // popstate/hashchange echo về đúng URI đang đứng → bỏ qua
             if (type === 'pop' && uri === this.currentUri) return;
 
-            const match = this.matchRoute(normalizedPath);
+            let match = this.matchRoute(normalizedPath);
             if (!match) {
-                console.warn(`[Router] No route matched: ${path}`);
-                return;
+                // Not a page of this context. The first page is whatever the server answered for that URL (its 404, an
+                // error page): hydrate that view. A navigation goes to the server, which knows the other contexts'
+                // pages and answers the rest with its 404 — swallowing the click left the person on the old page.
+                const served = type === 'initial' ? (this.viewManager ?? this.App?.View)?.ssrBootView?.() : null;
+                if (served) {
+                    match = { route: { path: normalizedPath, component: served, view: served, params: {} }, params: {} };
+                } else {
+                    if (type === 'initial' || this.mode !== 'history') console.warn(`[Router] No route matched: ${path}`);
+                    else if (type === 'pop') window.location.replace(path);
+                    else window.location.assign(path);
+                    return;
+                }
             }
 
             const { route: matchedRoute, params } = match;

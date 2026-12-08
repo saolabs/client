@@ -44,6 +44,8 @@ export interface ViewManagerInterface {
     hydrateView(name: string, data: Record<string, any> & { __SSR_VIEW_ID__: string }, route?: any): any;
     /** Còn SSR boot chưa consume? (route đầu tiên nên hydrate thay vì mount) */
     hasSSRBoot?(): boolean;
+    /** View the server rendered for the first page, not consumed */
+    ssrBootView?(): string | null;
     /** Lấy + consume viewId SSR cho view name (chỉ trả 1 lần, cho route đầu) */
     consumeSSRViewId?(viewName: string): string | null;
     /** Unmount all active views */
