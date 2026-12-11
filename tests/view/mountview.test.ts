@@ -185,6 +185,30 @@ describe('mountView — standalone', () => {
         expect(container.textContent).toContain('c=1');
     });
 
+    it('đổi danh tính đăng nhập → trang đã cache và trang đang hiển thị không được khôi phục cho người sau', async () => {
+        const { vm, container } = createManager();
+        await vm.mountView('web.a', {}, route('/a'));
+        const firstA = vm.getCurrentView()!;
+        await vm.mountView('web.b', {}, route('/b'), 'push');
+        const firstB = vm.getCurrentView()!;
+        expect(vm.pageCache.has('web.a::/a')).toBe(true);
+
+        // đăng xuất trên trang B (luồng thật: auth đổi TRƯỚC, rồi mới điều hướng đi)
+        vm.invalidateAuth();
+        expect(vm.pageCache.has('web.a::/a')).toBe(false);
+        expect(firstA.__ctrl__.lifecycleState).toBe('destroyed');
+        expect(container.textContent).toContain('pageB'); // trang đang hiển thị giữ nguyên tới khi rời
+
+        await vm.mountView('web.a', {}, route('/a'), 'push');
+        expect(firstB.__ctrl__.lifecycleState).toBe('destroyed'); // dựng dưới danh tính cũ → huỷ, không cất
+        expect(vm.pageCache.has('web.b::/b')).toBe(false);
+        expect(vm.getCurrentView()).not.toBe(firstA);
+
+        await vm.mountView('web.b', {}, route('/b'), 'push');
+        expect(vm.getCurrentView()).not.toBe(firstB); // dựng mới cho người hiện tại
+        expect(vm.pageCache.has('web.a::/a')).toBe(true); // trang dựng SAU khi đổi danh tính được cache bình thường
+    });
+
     it('cùng URI nhưng KHÁC query → cache key khác, mount instance mới', async () => {
         const { vm, container } = createManager();
         await vm.mountView('web.a', {}, route('/a?tab=1'));

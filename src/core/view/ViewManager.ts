@@ -1001,6 +1001,19 @@ export class ViewManager implements ViewManagerInterface {
      */
     private localeInvalidated = false;
 
+    /** Trang dựng dưới danh tính đăng nhập cũ: rời đi thì huỷ, không cất vào PageCache. */
+    private authStalePages = new WeakSet<ViewInterface>();
+
+    /**
+     * Danh tính đăng nhập đổi (đăng nhập, đăng xuất, đổi người dùng): mọi trang đã dựng mang dữ liệu của người trước.
+     * Xoá PageCache, và trang đang hiển thị — vẫn để nguyên cho tới khi rời — sẽ bị huỷ thay vì được cất, để quay lại
+     * URL đó luôn tải dữ liệu của người hiện tại.
+     */
+    invalidateAuth(): void {
+        this.pageCache.clear();
+        if (this.currentPageView) this.authStalePages.add(this.currentPageView);
+    }
+
     invalidateLocale(): void {
         this.cancelNavigation();
         this.localeInvalidated = true;
@@ -1416,7 +1429,7 @@ export class ViewManager implements ViewManagerInterface {
         const cacheConfig = ctrl.getConfig('cache');
         const ttl = typeof cacheConfig === 'object' && cacheConfig?.ttl != null ? cacheConfig.ttl : undefined;
 
-        if (!urlPath || cacheConfig === false || ttl === 0) {
+        if (!urlPath || cacheConfig === false || ttl === 0 || this.authStalePages.has(pageView)) {
             ctrl.destroy();
             return;
         }

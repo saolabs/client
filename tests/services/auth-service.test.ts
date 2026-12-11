@@ -3,6 +3,7 @@ import {AuthService, type AuthSnapshot} from '../../src/core/services/AuthServic
 import {Application} from '../../src/core/app/Application';
 import {HelperService} from '../../src/core/services/HelperService';
 import {CoreServiceProvider} from '../../src/core/bootstrap/providers/CoreServiceProvider';
+import {ViewServiceProvider} from '../../src/core/bootstrap/providers/ViewServiceProvider';
 import {HttpService} from '../../src/core/services/HttpService';
 import {app} from '../../src/core/helpers/app';
 
@@ -23,6 +24,21 @@ describe('AuthService', () => {
         expect(helper.auth().user()?.name).toBe('Lan');
         expect(helper.isAuth()).toBe(true);
         application.flush();
+    });
+
+    it('an identity change invalidates the view cache; a profile update does not', () => {
+        const application = new Application();
+        new CoreServiceProvider(application).register();
+        new ViewServiceProvider(application).register();
+        const view = application.get<any>('View');
+        const invalidate = vi.spyOn(view, 'invalidateAuth');
+        const auth = application.get<AuthService>('Auth');
+        auth.login({id: 1, name: 'A'});
+        auth.setUser({id: 1, name: 'A2'});
+        expect(invalidate).toHaveBeenCalledTimes(1);
+        auth.logout();
+        auth.login({id: 2, name: 'B'});
+        expect(invalidate).toHaveBeenCalledTimes(3);
     });
 
     it('notifies transitions once and profile updates without another login', () => {
