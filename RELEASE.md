@@ -1,3 +1,9 @@
+# Saola Client v1.17.0
+
+- **Page cache follows the signed-in user**: on an Auth `login` or `logout` (a different user id, not a profile update), `ViewManager.invalidateAuth()` clears the `PageCache`, and the page on screen is destroyed when it is left instead of being cached. Before, logging out and back in restored the page cached at logout (its data already cleared) without fetching, so the list came back empty — and a second user could be shown the first user's page.
+
+Validation: 2 new tests; the rest of the suite as in 1.16.0 (`tests/compiled/admin-settings.test.ts` still fails as on `main`, unrelated). Checked in the browser on `saola-example`: logout → login as the same user and as another user each show that user's own list.
+
 # Saola Client v1.16.0
 
 - **`ElectronSafeStorage`**: inside an Electron app whose preload exposes `window.saolaSecureStorage` (`get`/`set`/`delete`), the bearer session persists through Electron's `safeStorage` (OS keychain encryption) and is picked up automatically, like `KeychainTokenStorage` under Tauri. A failing bridge keeps the session in memory for that run and logs one warning. Sample shell: `@saolabs/builder` `examples/electron-shell`. Exported from the package entry with the `SecureStorageBridge` type.

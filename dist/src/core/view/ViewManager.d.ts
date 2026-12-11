@@ -294,6 +294,14 @@ export declare class ViewManager implements ViewManagerInterface {
      *   - layout đổi/về standalone → destroy layout chain
      */
     private localeInvalidated;
+    /** Trang dựng dưới danh tính đăng nhập cũ: rời đi thì huỷ, không cất vào PageCache. */
+    private authStalePages;
+    /**
+     * Danh tính đăng nhập đổi (đăng nhập, đăng xuất, đổi người dùng): mọi trang đã dựng mang dữ liệu của người trước.
+     * Xoá PageCache, và trang đang hiển thị — vẫn để nguyên cho tới khi rời — sẽ bị huỷ thay vì được cất, để quay lại
+     * URL đó luôn tải dữ liệu của người hiện tại.
+     */
+    invalidateAuth(): void;
     invalidateLocale(): void;
     mountView(name: string, data?: Record<string, any>, route?: ActiveRouteInterface, navigationType?: RouterNavigationType): Promise<any>;
     /** Commit the successfully mounted/hydrated chain as the only active route state. */

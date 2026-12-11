@@ -8,7 +8,14 @@ export class ViewServiceProvider extends ServiceProvider {
         this.dependsOn = [PROVIDER_NAMES.CORE];
     }
     register() {
-        this.app.set("View", new ViewManager(this.app), true);
+        const view = new ViewManager(this.app);
+        this.app.set("View", view, true);
+        // Trang đã dựng/được cache thuộc về người dùng lúc dựng: danh tính đổi thì không được khôi phục cho người khác.
+        if (this.app.has('Auth')) {
+            const auth = this.app.get('Auth');
+            auth.on('login', () => view.invalidateAuth());
+            auth.on('logout', () => view.invalidateAuth());
+        }
     }
     boot() {
         this.app.get("View").init(ViewServiceProvider.config);

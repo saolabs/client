@@ -127,6 +127,8 @@ export class ViewManager {
          *   - layout đổi/về standalone → destroy layout chain
          */
         this.localeInvalidated = false;
+        /** Trang dựng dưới danh tính đăng nhập cũ: rời đi thì huỷ, không cất vào PageCache. */
+        this.authStalePages = new WeakSet();
         // ─── PageCache integration ──────────────────────────────────
         /** bfcache-style cache cho trang đã ghé (ROUTE_RENDER_FLOW.md §8) */
         this.pageCache = new PageCacheService();
@@ -827,6 +829,16 @@ export class ViewManager {
             return this.createRenderPageViewError(view, renderLevel, `Error rendering view "${view.__ctrl__.path}".`);
         }
     }
+    /**
+     * Danh tính đăng nhập đổi (đăng nhập, đăng xuất, đổi người dùng): mọi trang đã dựng mang dữ liệu của người trước.
+     * Xoá PageCache, và trang đang hiển thị — vẫn để nguyên cho tới khi rời — sẽ bị huỷ thay vì được cất, để quay lại
+     * URL đó luôn tải dữ liệu của người hiện tại.
+     */
+    invalidateAuth() {
+        this.pageCache.clear();
+        if (this.currentPageView)
+            this.authStalePages.add(this.currentPageView);
+    }
     invalidateLocale() {
         this.cancelNavigation();
         this.localeInvalidated = true;
@@ -1195,7 +1207,7 @@ export class ViewManager {
         const urlPath = ctrl.urlPath;
         const cacheConfig = ctrl.getConfig('cache');
         const ttl = typeof cacheConfig === 'object' && cacheConfig?.ttl != null ? cacheConfig.ttl : undefined;
-        if (!urlPath || cacheConfig === false || ttl === 0) {
+        if (!urlPath || cacheConfig === false || ttl === 0 || this.authStalePages.has(pageView)) {
             ctrl.destroy();
             return;
         }
