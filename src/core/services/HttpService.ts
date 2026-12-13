@@ -66,6 +66,7 @@ export class HttpService {
     private interceptors: HttpInterceptor[] = [];
     private pending = new Map<string, Set<AbortController>>();
     private activeRequests = new Set<AbortController>();
+    private streams = new Map<string, AbortController>();
 
     // ─── Config ─────────────────────────────────────────────────
 
@@ -284,6 +285,61 @@ export class HttpService {
         }
     }
 
+    // ─── Server-sent events ─────────────────────────────────────
+
+    /**
+     * Nghe SSE, cùng tên với runtime native. Đọc bằng fetch vì `EventSource` không gửi được `Authorization`.
+     * Mỗi URL một luồng: gọi lại thì thay luồng cũ. Tự nối lại; bị từ chối (401/403) thì dừng.
+     * Trả về hàm dừng.
+     */
+    listen<T = any>(url: string, show: (data: T) => void): () => void {
+        const target = this.resolveUrl(url);
+        const key = target.toString();
+        this.streams.get(key)?.abort();
+        const controller = new AbortController();
+        this.streams.set(key, controller);
+        const { signal } = controller;
+        const deliver = (line: string): boolean => {
+            if (!line.startsWith('data:')) return false;
+            try { show(JSON.parse(line.slice(5))); } catch (error) { console.error('[Http] listen:', error); }
+            return true;
+        };
+        // ponytail: rời view thì luồng còn mở tới khi nghe lại cùng URL hoặc mất phiên; cần đóng sớm thì gọi hàm trả về
+        void (async () => {
+            let wait = 1;
+            while (!signal.aborted) {
+                try {
+                    const auth = app.has('Auth') ? app<AuthService>('Auth') : null;
+                    await auth?.beforeRequest(target);
+                    const headers: Record<string, string> = { ...this.defaultHeaders, Accept: 'text/event-stream' };
+                    const bearer = auth?.bearerFor(target) ?? null;
+                    if (bearer) headers.Authorization = `Bearer ${bearer}`;
+                    const response = await fetch(key, { headers, signal, credentials: bearer ? 'omit' : 'same-origin' });
+                    if (response.status === 401 || response.status === 403) {
+                        auth?.reportUnauthorized();
+                        return;
+                    }
+                    if (response.ok && response.body) {
+                        const reader = response.body.getReader();
+                        const decoder = new TextDecoder();
+                        let buffer = '';
+                        for (;;) {
+                            const { done, value } = await reader.read();
+                            if (done || signal.aborted) break;
+                            const lines = (buffer += decoder.decode(value, { stream: true })).split('\n');
+                            buffer = lines.pop()!;
+                            for (const line of lines) if (deliver(line)) wait = 1;
+                        }
+                    }
+                } catch { /* mất mạng hoặc đã hủy: thử lại ở dưới */ }
+                if (signal.aborted) return;
+                await new Promise(resolve => setTimeout(resolve, wait * 1000));
+                wait = Math.min(wait * 2, 15);
+            }
+        })();
+        return () => controller.abort();
+    }
+
     // ─── View context & language sync ───────────────────────────
 
     private static contextSyncs = new Map<string, Promise<void>>();
@@ -378,6 +434,8 @@ export class HttpService {
     /** Cancel all pending requests */
     cancelAll(): void {
         for (const controller of this.activeRequests) controller.abort();
+        for (const controller of this.streams.values()) controller.abort();
+        this.streams.clear();
         this.pending.clear();
     }
 

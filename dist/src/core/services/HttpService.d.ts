@@ -45,6 +45,7 @@ export declare class HttpService {
     private interceptors;
     private pending;
     private activeRequests;
+    private streams;
     setBaseUrl(url: string): this;
     setTimeout(ms: number): this;
     setDefaultHeaders(headers: Record<string, string>): this;
@@ -53,6 +54,12 @@ export declare class HttpService {
     /** Add interceptor. Returns unregister function. */
     addInterceptor(interceptor: HttpInterceptor): () => void;
     request<T = any>(method: string, url: string, data?: any, options?: HttpRequestConfig): Promise<HttpResponse<T>>;
+    /**
+     * Nghe SSE, cùng tên với runtime native. Đọc bằng fetch vì `EventSource` không gửi được `Authorization`.
+     * Mỗi URL một luồng: gọi lại thì thay luồng cũ. Tự nối lại; bị từ chối (401/403) thì dừng.
+     * Trả về hàm dừng.
+     */
+    listen<T = any>(url: string, show: (data: T) => void): () => void;
     private static contextSyncs;
     private static languageSyncs;
     /**

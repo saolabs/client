@@ -3,6 +3,8 @@ import { AuthService } from './AuthService.js';
 const SKEW_MS = 30000;
 /** Stands in for the refresh token when it lives in the cookie: "a refresh is possible", not a secret. */
 const IN_COOKIE = '@cookie';
+// cùng mặc định với builder và saola-kit; `POST /api/auth/token` là cấp token, đăng xuất vào đó thì token không bị thu hồi
+const DEFAULT_ENDPOINTS = { session: '/api/auth/session', login: '/api/auth/token', logout: '/api/auth/logout' };
 export class MemoryTokenStorage {
     constructor() {
         this.token = null;
@@ -131,7 +133,7 @@ export class BearerAuthClient {
     }
     /** Spend the refresh token. 401 = refused (the login is over); 409 = another tab got there first, adopt its result. */
     async rotate() {
-        const endpoints = this.config.endpoints ?? { session: '/api/auth/session', login: '/api/auth/token', logout: '/api/auth/token' };
+        const endpoints = this.config.endpoints ?? DEFAULT_ENDPOINTS;
         const url = new URL(endpoints.refresh ?? '/api/auth/refresh', this.origin).href;
         const cookie = this.config.refreshCookie === true;
         for (let attempt = 0; attempt < 2; attempt++) {
@@ -208,7 +210,7 @@ export class BearerAuthClient {
         return next;
     }
     async call(action, method, body, withToken) {
-        const endpoints = this.config.endpoints ?? { session: '/api/auth/session', login: '/api/auth/token', logout: '/api/auth/token' };
+        const endpoints = this.config.endpoints ?? DEFAULT_ENDPOINTS;
         const headers = { Accept: 'application/json', ...this.cookieHeader() };
         if (withToken && this.token)
             headers.Authorization = `Bearer ${this.token}`;

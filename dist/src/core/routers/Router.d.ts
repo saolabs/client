@@ -240,6 +240,11 @@ export declare class Router {
      */
     replace(path: string): void;
     /**
+     * Nhận đường dẫn hoặc tên route: runtime native nhận tên ở `push`/`replace`, nên cùng một script `.sao`
+     * phải chạy được trên web. Chuỗi không bắt đầu bằng '/' và không phải tên route nào thì giữ nguyên.
+     */
+    private open;
+    /**
      * Go back in history.
      */
     back(): void;

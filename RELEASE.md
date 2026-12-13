@@ -1,3 +1,13 @@
+# Saola Client v1.18.0
+
+- **`App.Native`** (`NativeService`): the calls the native apps have (`App.Native.*`), on the web through browser APIs: notifications, files (IndexedDB), image picker and camera, audio record and play, speech, clipboard, share, links, contacts, location, biometrics, motion, vibration, torch, wake lock and status. Every call returns `{ ok, error, … }` and never throws; a browser without a feature answers `ok: false`. Views shared with native targets run unchanged on the web.
+- **`App.Auth.restore()`, `signIn(username, password)`, `signOut()`**: the same names as on the native runtimes.
+- **`App.Http.listen(url, show)`**: server-sent events over `fetch`, so the bearer token is sent. One stream per URL; returns a stop function; `cancelAll()` closes them.
+- **`App.Router.navigate()` / `replace()` accept route names** as well as paths.
+- **Fix (security): bearer sign-out now revokes the token.** The default logout endpoint of `BearerAuthClient` was `/api/auth/token`, so the server never revoked anything; it is now `/api/auth/logout`, matching `saola-kit`. An app that relies on another route should set `auth.options.endpoints.logout`.
+
+Validation: 794 of 795 tests pass (115 files); `tests/compiled/admin-settings.test.ts` still fails as on `main`, unrelated. Checked in the browser on `saola-example` (dist build of the mobile context): device screens, files, camera viewfinder with a fake stream, login, live list updates and logout (`POST /api/auth/logout` 204).
+
 # Saola Client v1.17.0
 
 - **Page cache follows the signed-in user**: on an Auth `login` or `logout` (a different user id, not a profile update), `ViewManager.invalidateAuth()` clears the `PageCache`, and the page on screen is destroyed when it is left instead of being cached. Before, logging out and back in restored the page cached at logout (its data already cleared) without fetching, so the list came back empty — and a second user could be shown the first user's page.

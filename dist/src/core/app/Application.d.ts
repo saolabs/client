@@ -28,6 +28,7 @@
  */
 import type { ApplicationInterface, ServiceKey, ServiceFactory, ServiceBinding } from '../contracts/ApplicationInterface.js';
 import type { AuthService } from '../services/AuthService.js';
+import type { NativeService } from '../services/NativeService.js';
 import type { ServiceProviderInterface } from '../contracts/ServiceProviderInterface.js';
 import type { ViewManagerInterface, RouterInterface } from '../contracts/utils.js';
 import type { HelperInterface } from '../contracts/HelperInterface.js';
@@ -54,6 +55,8 @@ export declare class Application implements ApplicationInterface {
     Storage: StorageServiceInterface;
     Logger: LoggerServiceInterface;
     Head: HeadServiceInterface;
+    /** Tính năng thiết bị (`App.Native.*`); shell native/desktop có thể đăng ký bản của mình. */
+    Native: NativeService;
     /** Factory bindings — mỗi lần make() gọi factory tạo instance mới */
     private bindings;
     /** Singleton instances — tạo một lần, reuse */

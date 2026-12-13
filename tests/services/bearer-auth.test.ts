@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthService, type AuthSnapshot } from '../../src/core/services/AuthService';
 import { HttpService } from '../../src/core/services/HttpService';
-import { MemoryTokenStorage } from '../../src/core/services/BearerAuthClient';
+import { BearerAuthClient, MemoryTokenStorage } from '../../src/core/services/BearerAuthClient';
 import { app } from '../../src/core/helpers/app';
 
 const snap = (user: { id: number; name: string } | null): AuthSnapshot => ({ version: 1, defaultGuard: 'web', guards: { web: { user } } });
@@ -181,4 +181,15 @@ describe('BearerAuthClient', () => {
             expect(await storage.get()).toBeNull();
         });
     });
+});
+
+it('đăng xuất mặc định gọi đúng route thu hồi token', async () => {
+    const calls: string[] = [];
+    const auth = new AuthService();
+    const client = new BearerAuthClient(auth, {
+        apiUrl: 'https://api.example.test',
+        fetch: (async (url: string) => { calls.push(new URL(url).pathname); return new Response(null, { status: 204 }); }) as typeof fetch,
+    });
+    await client.logout().catch(() => {});
+    expect(calls).toEqual(['/api/auth/logout']);
 });

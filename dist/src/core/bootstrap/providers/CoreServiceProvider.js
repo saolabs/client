@@ -5,6 +5,7 @@ import { AuthTabSync } from '../../services/AuthTabSync.js';
 import { AuthService } from "../../services/AuthService.js";
 import { StoreService } from "../../services/StoreService.js";
 import HeadService from "../../services/HeadService.js";
+import { NativeService } from "../../services/NativeService.js";
 import { Devtools } from "../../devtools/index.js";
 import { PROVIDER_NAMES } from "./provider-order.js";
 import { ServiceProvider } from "./ServiceProvider.js";
@@ -35,6 +36,9 @@ export class CoreServiceProvider extends ServiceProvider {
         this.app.set("Registry", MarkerRegistry, true);
         this.app.set("Head", HeadService, true);
         this.app.set("Devtools", Devtools, true);
+        // không khoá: Tauri/Electron có thể thay bằng bản gọi thẳng hệ điều hành
+        if (!this.app.has("Native"))
+            this.app.set("Native", new NativeService());
     }
 }
 //# sourceMappingURL=CoreServiceProvider.js.map

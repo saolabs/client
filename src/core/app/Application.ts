@@ -29,6 +29,7 @@
 
 import type { ApplicationInterface, ServiceKey, ServiceFactory, ServiceBinding } from '../contracts/ApplicationInterface.js';
 import type { AuthService } from '../services/AuthService.js';
+import type { NativeService } from '../services/NativeService.js';
 import type { ServiceProviderInterface } from '../contracts/ServiceProviderInterface.js';
 import type { ViewManagerInterface, RouterInterface } from '../contracts/utils.js';
 import type { HelperInterface } from '../contracts/HelperInterface.js';
@@ -59,6 +60,8 @@ export class Application implements ApplicationInterface {
     declare Storage: StorageServiceInterface;
     declare Logger: LoggerServiceInterface;
     declare Head: HeadServiceInterface;
+    /** Tính năng thiết bị (`App.Native.*`); shell native/desktop có thể đăng ký bản của mình. */
+    declare Native: NativeService;
 
     /** Factory bindings — mỗi lần make() gọi factory tạo instance mới */
     private bindings = new Map<ServiceKey, ServiceFactory<any>>();

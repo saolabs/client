@@ -53,6 +53,11 @@ export declare class AuthService {
     reportUnauthorized(): void;
     /** Before a request to `url`: a token app swaps an access token that is about to expire. Cookie apps do nothing. */
     beforeRequest(url: URL): Promise<void> | undefined;
+    /** Còn đăng nhập không. App dùng token nạp token đã lưu rồi hỏi server; phiên cookie thì server đã dựng sẵn. */
+    restore(): Promise<boolean>;
+    /** Đăng nhập bằng mật khẩu; server từ chối thì ném lỗi. */
+    signIn(username: string, password: string): Promise<this>;
+    signOut(): Promise<this>;
     get isTransitioning(): boolean;
     /** Internal transport barrier: page responses cannot overwrite an in-flight login/logout. */
     beginClientTransition(): () => void;

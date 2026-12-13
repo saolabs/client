@@ -464,7 +464,7 @@ export class Router {
      * guard chặn thì URL không đổi, tránh desync URL ↔ view.
      */
     navigate(path: string): void {
-        this.requestNavigation(path, 'push');
+        this.open(path, 'push');
     }
 
     /** Alias for navigate */
@@ -488,7 +488,25 @@ export class Router {
      * Replace current history entry without adding to stack.
      */
     replace(path: string): void {
-        this.requestNavigation(path, 'replace');
+        this.open(path, 'replace');
+    }
+
+    /**
+     * Nhận đường dẫn hoặc tên route: runtime native nhận tên ở `push`/`replace`, nên cùng một script `.sao`
+     * phải chạy được trên web. Chuỗi không bắt đầu bằng '/' và không phải tên route nào thì giữ nguyên.
+     */
+    private open(target: string, mode: 'push' | 'replace'): void {
+        let url = target;
+        if (!target.startsWith('/')) {
+            try {
+                url = this.resolveHref(target, {}, {}, new URL(window.location.href));
+            } catch (e) {
+                if (!(e instanceof HrefError)) throw e;
+            }
+        }
+        // route ở context hoặc host khác: tải trang, như go()
+        if (url !== target && !url.startsWith('/')) window.location[mode === 'push' ? 'assign' : 'replace'](url);
+        else this.requestNavigation(url, mode);
     }
 
     /**

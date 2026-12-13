@@ -52,6 +52,24 @@ export class AuthService {
         // Returns nothing (not a resolved promise) in the common case, so a request is not delayed by an extra tick.
         return client instanceof BearerAuthClient && client.owns(url) && client.needsRotation() ? client.ensureFresh() : undefined;
     }
+    // Cùng bề mặt `App.Auth` với runtime native, để script `.sao` dùng nguyên trên trình duyệt.
+    /** Còn đăng nhập không. App dùng token nạp token đã lưu rồi hỏi server; phiên cookie thì server đã dựng sẵn. */
+    async restore() {
+        const client = this.client;
+        // mất mạng: coi như chưa đăng nhập, token đã lưu vẫn còn cho lần sau
+        if (client instanceof BearerAuthClient)
+            await client.restore().catch(() => { });
+        return this.check();
+    }
+    /** Đăng nhập bằng mật khẩu; server từ chối thì ném lỗi. */
+    async signIn(username, password) {
+        await this.client.login({ [this.client.usernameField ?? 'email']: username, password });
+        return this;
+    }
+    async signOut() {
+        await this.client.logout();
+        return this;
+    }
     get isTransitioning() { return this.context.transitions > 0; }
     /** Internal transport barrier: page responses cannot overwrite an in-flight login/logout. */
     beginClientTransition() {

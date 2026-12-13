@@ -33,6 +33,9 @@ export interface BearerAuthConfig {
     fetch?: typeof fetch;
 }
 
+// cùng mặc định với builder và saola-kit; `POST /api/auth/token` là cấp token, đăng xuất vào đó thì token không bị thu hồi
+const DEFAULT_ENDPOINTS: NonNullable<BearerAuthConfig['endpoints']> = { session: '/api/auth/session', login: '/api/auth/token', logout: '/api/auth/logout' };
+
 export class MemoryTokenStorage implements TokenStorage {
     private token: string | null = null;
     get() { return this.token; }
@@ -153,7 +156,7 @@ export class BearerAuthClient {
 
     /** Spend the refresh token. 401 = refused (the login is over); 409 = another tab got there first, adopt its result. */
     private async rotate(): Promise<void> {
-        const endpoints = this.config.endpoints ?? { session: '/api/auth/session', login: '/api/auth/token', logout: '/api/auth/token' };
+        const endpoints = this.config.endpoints ?? DEFAULT_ENDPOINTS;
         const url = new URL(endpoints.refresh ?? '/api/auth/refresh', this.origin).href;
         const cookie = this.config.refreshCookie === true;
         for (let attempt = 0; attempt < 2; attempt++) {
@@ -220,7 +223,7 @@ export class BearerAuthClient {
     }
 
     private async call(action: 'session' | 'login' | 'logout', method: string, body: object | undefined, withToken: boolean) {
-        const endpoints = this.config.endpoints ?? { session: '/api/auth/session', login: '/api/auth/token', logout: '/api/auth/token' };
+        const endpoints = this.config.endpoints ?? DEFAULT_ENDPOINTS;
         const headers: Record<string, string> = { Accept: 'application/json', ...this.cookieHeader() };
         if (withToken && this.token) headers.Authorization = `Bearer ${this.token}`;
         if (body) headers['Content-Type'] = 'application/json';

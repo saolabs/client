@@ -22,6 +22,7 @@ export { LoggerService } from './src/core/services/LoggerService.js';
 export { HelperService, CollectionProxy } from './src/core/services/HelperService.js';
 export { AuthService } from './src/core/services/AuthService.js';
 export { AuthClient } from './src/core/services/AuthClient.js';
+export { NativeService } from './src/core/services/NativeService.js';
 export { BearerAuthClient, MemoryTokenStorage } from './src/core/services/BearerAuthClient.js';
 export { KeychainTokenStorage } from './src/core/services/KeychainTokenStorage.js';
 export { ElectronSafeStorage } from './src/core/services/ElectronSafeStorage.js';

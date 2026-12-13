@@ -20,6 +20,7 @@ export { LoggerService } from './src/core/services/LoggerService.js';
 export { HelperService, CollectionProxy } from './src/core/services/HelperService.js';
 export { AuthService } from './src/core/services/AuthService.js';
 export { AuthClient } from './src/core/services/AuthClient.js';
+export { NativeService, type NativeResult } from './src/core/services/NativeService.js';
 export { BearerAuthClient, MemoryTokenStorage } from './src/core/services/BearerAuthClient.js';
 export type { BearerAuthConfig, TokenStorage } from './src/core/services/BearerAuthClient.js';
 export { KeychainTokenStorage } from './src/core/services/KeychainTokenStorage.js';
