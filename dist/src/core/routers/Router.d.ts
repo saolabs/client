@@ -331,6 +331,18 @@ export declare class Router {
      * Chỉ chạm `min-height` của body nên không đụng layout khi đã nhả.
      */
     private freezeDocumentHeight;
+    /**
+     * Khung cuộn trong trang (app shell, thanh bên) không theo `window.scrollTo`.
+     * Ghi lại trước khi thay view: nội dung bị gỡ làm trình duyệt kẹp scrollTop về 0.
+     */
+    private captureElementScroll;
+    /**
+     * Khung chứa `<main>` là khung cuộn của trang: sang route mới thì về đầu.
+     * Khung còn lại (thanh bên…) giữ nguyên chỗ người dùng đang đứng.
+     */
+    private applyElementScroll;
+    /** View `@await` đổ nội dung sau khi route đã commit: chờ đủ cao rồi đặt lại. */
+    private restoreScrollTop;
     private applyScroll;
     /** Live region dùng lại giữa các lần điều hướng — tạo lười, chỉ 1 node. */
     private liveRegion;

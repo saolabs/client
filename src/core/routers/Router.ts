@@ -1005,6 +1005,7 @@ export class Router {
             // cao trong vài frame — footer nhảy vọt lên, thanh cuộn biến mất,
             // trình duyệt kẹp lại scrollY. Giữ chiều cao cũ tới khi thay xong.
             releaseHeight = this.freezeDocumentHeight();
+            const scrolled = this.captureElementScroll();
             if (viewComponent) {
                 const vm = this.viewManager ?? this.App?.View;
                 if (vm) {
@@ -1042,6 +1043,7 @@ export class Router {
             this.currentRoute = activeRoute;
             this.currentUri = uri;
             this.applyScroll(type, fragment);
+            this.applyElementScroll(scrolled, type, fragment);
             this.announceNavigation(type);
 
             // After hook — chạy trên BẢN SAO: hook được phép tự huỷ đăng ký trong
@@ -1094,6 +1096,44 @@ export class Router {
             return () => {};
         }
         return () => { try { body.style.minHeight = previous; } catch { /* noop */ } };
+    }
+
+    /**
+     * Khung cuộn trong trang (app shell, thanh bên) không theo `window.scrollTo`.
+     * Ghi lại trước khi thay view: nội dung bị gỡ làm trình duyệt kẹp scrollTop về 0.
+     */
+    private captureElementScroll(): Array<[Element, number]> {
+        if (typeof document === 'undefined' || !document.body) return [];
+        return Array.from(document.body.querySelectorAll('*'))
+            .filter((el) => el.scrollTop > 0)
+            .map((el) => [el, el.scrollTop]);
+    }
+
+    /**
+     * Khung chứa `<main>` là khung cuộn của trang: sang route mới thì về đầu.
+     * Khung còn lại (thanh bên…) giữ nguyên chỗ người dùng đang đứng.
+     */
+    private applyElementScroll(scrolled: Array<[Element, number]>, type: NavigationType, fragment: string): void {
+        if (typeof document === 'undefined') return;
+        const main = document.querySelector('main');
+        const toTop = (type === 'push' || type === 'replace') && !fragment;
+        for (const [el, top] of scrolled) {
+            if (!el.isConnected) continue;
+            if (!main || !el.contains(main)) this.restoreScrollTop(el, top);
+            else if (toTop) el.scrollTop = 0;
+        }
+    }
+
+    /** View `@await` đổ nội dung sau khi route đã commit: chờ đủ cao rồi đặt lại. */
+    private restoreScrollTop(el: Element, top: number): void {
+        el.scrollTop = top;
+        if (el.scrollTop >= top || typeof MutationObserver === 'undefined') return;
+        const observer = new MutationObserver(() => {
+            el.scrollTop = top;
+            if (el.scrollTop >= top) observer.disconnect();
+        });
+        observer.observe(el, { childList: true, subtree: true });
+        setTimeout(() => observer.disconnect(), 3000);
     }
 
     private applyScroll(type: NavigationType, fragment: string): void {
