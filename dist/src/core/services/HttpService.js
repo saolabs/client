@@ -404,6 +404,19 @@ export class HttpService {
     delete(url, options) {
         return this.request('DELETE', url, null, options);
     }
+    /**
+     * Gửi tệp trong kho của app (`name` mà `App.Native.pickFile`/`pickImage`/`capture` trả về) kèm các trường chữ.
+     * Cùng chữ ký trên iOS và Android.
+     */
+    async upload(url, field, name, fields = {}, options) {
+        const form = new FormData();
+        for (const [key, value] of Object.entries(fields))
+            if (value !== null && value !== undefined)
+                form.append(key, String(value));
+        form.append(field, await app('Native').blob(name), name);
+        // hai tệp gửi cùng một URL không được hủy nhau
+        return this.request('POST', url, form, { timeout: 120000, dedupe: 'parallel', ...options });
+    }
     // ─── Cancellation ───────────────────────────────────────────
     /** Cancel all pending requests */
     cancelAll() {

@@ -167,7 +167,8 @@ it('hydrates the actual settings SSR form, guards route/UI/content locale change
     const hostGuard = vi.fn(() => true); router.beforeEach(hostGuard); router.start();
     await vi.waitFor(() => expect(vm!.getCurrentView()).not.toBeNull());
     const input = document.querySelector('#setting-website_name') as HTMLInputElement;
-    expect(input.value).toBe('Workbench');
+    // Inherited values show as the placeholder; only an explicit override fills the field.
+    expect([input.value, input.placeholder]).toEqual(['', 'Workbench']);
     expect(document.querySelector('#settings-group-navigation')?.classList.contains('sa-admin-settings-tabs')).toBe(true);
     expect(document.querySelectorAll('#settings-group-navigation a')).toHaveLength(6);
     await vi.waitFor(() => expect(document.querySelector('#admin-submenu-settings a[aria-current="page"]')?.textContent).toBe('Website'));

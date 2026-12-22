@@ -23,6 +23,11 @@ export declare class BlockManagerService implements BlockManagerInterface {
     listeners: Map<string, ((block: BlockInterface) => void)[]>;
     /** Tracks children mounted into each outlet for cleanup */
     private mountedChildren;
+    /**
+     * Tracks block content waiting for a conditionally rendered outlet
+     * (e.g. `@useBlock('sidebar')` inside `#if="drawer"`).
+     */
+    private pendingOutlets;
     constructor();
     add(block: BlockInterface): void;
     active(name: string, viewId: string): void;
@@ -89,6 +94,19 @@ export declare class BlockManagerService implements BlockManagerInterface {
         fragment: DocumentFragment;
         children: any[];
     }>): void;
+    /**
+     * Called by BlockOutlet.render() after its markers enter the DOM.
+     * Fills content that arrived earlier while this outlet did not exist yet
+     * (e.g. outlet inside `#if` during layout reuse or PageCache restore).
+     */
+    fillLateOutlet(outlet: BlockOutletInterface): void;
+    /**
+     * Called by BlockOutlet.destroy() before removing its DOM markers.
+     * Unregisters the destroyed instance so a replacement outlet with the same
+     * key can register, destroys its mounted children, and marks any active
+     * block it was holding as pending for the next outlet of the same name.
+     */
+    forgetOutlet(outlet: BlockOutletInterface): void;
     /** Start toàn bộ block content đang mounted (gọi sau mountAll) */
     startAll(): void;
     /** Stop toàn bộ block content (trước khi swap page) */

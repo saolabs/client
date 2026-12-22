@@ -12,7 +12,7 @@
  * Tham chiếu: RUNTIME_CONTRACT.md §hydration, Html.ts §constructor
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Html } from '../../src/core/elements/Html';
 import { View } from '../../src/core/view/View';
 import { ViewManager } from '../../src/core/view/ViewManager';
@@ -385,6 +385,13 @@ describe('ViewManager.hydrateView', () => {
             { __SSR_VIEW_ID__: SSR_VIEW_ID },
         );
         expect(result).not.toBeNull();
+    });
+
+    it('tham số route không đè dữ liệu server cùng tên', async () => {
+        (vm as any).ssrViewData = { 'web.hydrate-test': { instances: { [SSR_VIEW_ID]: { data: { group: { slug: 'ui' } } } } } };
+        const seen = vi.spyOn(vm, 'view');
+        await vm.hydrateView('web.hydrate-test', { __SSR_VIEW_ID__: SSR_VIEW_ID, group: 'ui', id: '7' });
+        expect(seen.mock.calls[0][1]).toMatchObject({ group: { slug: 'ui' }, id: '7' });
     });
 
     it('không có __SSR_VIEW_ID__ → fallback mountView (không crash)', async () => {

@@ -79,6 +79,11 @@ export declare class HttpService {
     put<T = any>(url: string, data?: any, options?: HttpRequestConfig): Promise<HttpResponse<T>>;
     patch<T = any>(url: string, data?: any, options?: HttpRequestConfig): Promise<HttpResponse<T>>;
     delete<T = any>(url: string, options?: HttpRequestConfig): Promise<HttpResponse<T>>;
+    /**
+     * Gửi tệp trong kho của app (`name` mà `App.Native.pickFile`/`pickImage`/`capture` trả về) kèm các trường chữ.
+     * Cùng chữ ký trên iOS và Android.
+     */
+    upload<T = any>(url: string, field: string, name: string, fields?: Record<string, unknown>, options?: HttpRequestConfig): Promise<HttpResponse<T>>;
     /** Cancel all pending requests */
     cancelAll(): void;
     /** Cancel a specific pending request */

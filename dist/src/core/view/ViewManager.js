@@ -989,37 +989,36 @@ export class ViewManager {
             this.sectionManager.startAll();
             return;
         }
+        // Chuỗi đang nằm trên DOM: chuỗi vừa rời, hoặc — khi đổi sang layout gốc
+        // khác — chuỗi cùng gốc lấy lại từ cache (có thể ngắn/dài hơn chuỗi mới).
+        let liveChain = oldLayoutChain;
+        if (liveChain[0] !== layoutChain[0]) {
+            this.deactivateLayoutChain(liveChain);
+            liveChain = this.resumeLayoutChainFromCache(layoutChain[0]);
+        }
         let common = 0;
-        while (common < oldLayoutChain.length
+        while (common < liveChain.length
             && common < layoutChain.length
-            && oldLayoutChain[common] === layoutChain[common]) {
+            && liveChain[common] === layoutChain[common]) {
             common++;
         }
-        if (common === 0 && oldLayoutChain.length > 0) {
-            this.deactivateLayoutChain(oldLayoutChain);
+        // Root layout vẫn dùng chung; chỉ dọn phần chain không còn reuse.
+        for (let i = liveChain.length - 1; i >= common; i--) {
+            this.destroyLayoutView(liveChain[i]);
         }
-        else {
-            // Root layout vẫn dùng chung; chỉ dọn phần chain không còn reuse.
-            for (let i = oldLayoutChain.length - 1; i >= common; i--) {
-                this.destroyLayoutView(oldLayoutChain[i]);
-            }
-        }
-        const resumed = common === 0 && this.resumeLayoutChainFromCache(layoutChain);
         const newLayouts = [];
-        if (!resumed) {
-            let start = common;
-            if (common === 0) {
-                layoutChain[0].__ctrl__.mount(this.rootElement);
-                newLayouts.push(layoutChain[0]);
-                start = 1;
-            }
-            for (let i = start; i < layoutChain.length; i++) {
-                const layout = layoutChain[i];
-                this.blockManager.mountViewBlocks(layout.__ctrl__.viewId);
-                this.sectionManager.mountViewSections(layout.__ctrl__.viewId);
-                layout.__ctrl__.mount();
-                newLayouts.push(layout);
-            }
+        let start = common;
+        if (common === 0) {
+            layoutChain[0].__ctrl__.mount(this.rootElement);
+            newLayouts.push(layoutChain[0]);
+            start = 1;
+        }
+        for (let i = start; i < layoutChain.length; i++) {
+            const layout = layoutChain[i];
+            this.blockManager.mountViewBlocks(layout.__ctrl__.viewId);
+            this.sectionManager.mountViewSections(layout.__ctrl__.viewId);
+            layout.__ctrl__.mount();
+            newLayouts.push(layout);
         }
         this.blockManager.mountViewBlocks(pageCtrl.viewId);
         this.mountSectionsAcrossChain(pageCtrl.viewId, layoutChain);
@@ -1117,9 +1116,13 @@ export class ViewManager {
     cacheKey(viewName, uri) {
         return `${viewName}::${(uri ?? '').split('#')[0]}`;
     }
-    /** Cache key cho layout — namespace riêng, không đụng key page (name::uri) */
-    layoutCacheKey(layoutPath) {
-        return `__layout__::${layoutPath}`;
+    /**
+     * Cache key cho layout — namespace riêng, không đụng key page (name::uri).
+     * Theo layout GỐC: instance gốc là duy nhất dù đứng đầu nhiều chuỗi
+     * (`base`, `base>shell`), nên chỉ có một bản DOM của nó trong cache.
+     */
+    layoutCacheKey(layoutChainIdentity) {
+        return `__layout__::${layoutChainIdentity.split('>')[0]}`;
     }
     layoutChainIdentity(layoutChain) {
         return layoutChain.map(view => view.__ctrl__.path).join('>');
@@ -1163,26 +1166,22 @@ export class ViewManager {
         });
     }
     /**
-     * Layout lấy từ store đang PAUSED (đã vào cache trước đó) → reattach
-     * fragment + resume thay vì mount lại. Trả false nếu layout không paused
-     * (layout mới tạo → caller mount bình thường).
+     * Layout gốc lấy từ store đang PAUSED (đã vào cache trước đó) → reattach
+     * fragment + resume cả chuỗi đã cất thay vì mount lại. Trả chuỗi vừa gắn,
+     * rỗng nếu gốc là instance mới hoặc cache đã hết.
      */
-    resumeLayoutChainFromCache(layoutChain) {
-        if (layoutChain.length === 0
-            || layoutChain.some(layout => layout.__ctrl__.lifecycleState !== 'paused'))
-            return false;
-        const entry = this.pageCache.take(this.layoutCacheKey(this.layoutChainIdentity(layoutChain)));
-        if (entry) {
-            this.rootElement.getElement().appendChild(entry.fragment);
-            for (const layout of layoutChain)
-                layout.__ctrl__.resume();
-        }
-        else {
-            return false;
-        }
-        for (const layout of layoutChain)
+    resumeLayoutChainFromCache(root) {
+        if (root.__ctrl__.lifecycleState !== 'paused')
+            return [];
+        const entry = this.pageCache.take(this.layoutCacheKey(root.__ctrl__.path));
+        if (!entry || entry.views[0] !== root)
+            return [];
+        this.rootElement.getElement().appendChild(entry.fragment);
+        for (const layout of entry.views)
+            layout.__ctrl__.resume();
+        for (const layout of entry.views)
             this.reregisterLayoutOutlets(layout.__ctrl__);
-        return true;
+        return entry.views;
     }
     /** Đăng ký lại outlets của layout vừa resume vào BlockManager registry */
     reregisterLayoutOutlets(layoutCtrl) {
@@ -1272,7 +1271,11 @@ export class ViewManager {
             // 2. Không trùng → thử resurrect layout từ layout cache
             if (!layoutView && entry.outletContents) {
                 const layoutEntry = this.pageCache.take(this.layoutCacheKey(entry.layoutPath));
-                if (layoutEntry) {
+                if (layoutEntry && this.layoutChainIdentity(layoutEntry.views) !== entry.layoutPath) {
+                    // Cùng gốc nhưng khác chuỗi: để lại, mount tươi sẽ dùng lại phần chung.
+                    this.pageCache.putBack(layoutEntry);
+                }
+                else if (layoutEntry) {
                     if (this.currentLayoutChain.length > 0) {
                         this.deactivateLayoutChain(this.currentLayoutChain);
                     }
@@ -1502,7 +1505,13 @@ export class ViewManager {
         const { __SSR_VIEW_ID__: ssrViewId, ...routeData } = data;
         const key = this.resolveRegistryKey(name);
         const serverData = this.ssrViewData[key]?.instances?.[ssrViewId]?.data ?? {};
+        // Route params win over server scalars, but never replace a server object:
+        // `/ui/{group}` must not turn the `group` object back into its slug.
         const viewData = { ...serverData, ...routeData };
+        for (const [name, value] of Object.entries(serverData)) {
+            if (value !== null && typeof value === 'object')
+                viewData[name] = value;
+        }
         // Compiled factories capture this id in their render closures; assigning
         // ctrl.viewId afterwards alone cannot update those closures.
         const constructorData = { ...viewData, __SSR_VIEW_ID__: ssrViewId };

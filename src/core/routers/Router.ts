@@ -705,6 +705,12 @@ export class Router {
         return this.currentRoute;
     }
 
+    /** Route đang mở ở dạng dùng chung mọi nền tảng (SaolaScript): cùng tên và hình dạng với app native. */
+    current(): { name: string; path: string; params: Record<string, any>; query: Record<string, any> } | null {
+        const active = this.currentRoute;
+        return active ? { name: active.$route.name ?? '', path: active.$urlPath, params: active.$params, query: active.$query } : null;
+    }
+
     // ─── Lifecycle ──────────────────────────────────────────────
 
     /**

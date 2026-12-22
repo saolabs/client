@@ -1,3 +1,13 @@
+# Saola Client v1.19.0
+
+- **`App.Http.upload(url, field, name, fields)`**: multipart upload of a file kept by `App.Native` (`pickFile`, `pickImage`, `capture`); same signature as on iOS and Android.
+- **`App.Router.current()`**: `{ name, path, params, query }` of the open route, the shape the native runtimes return.
+- **`App.Native`**: `info()` also returns `uuid`, `timezone` and `today`; `sleep(ms)` and `blob(name)` added.
+- **Fix:** an `@useBlock` whose outlet sits inside a condition (`#if="drawer"`) is filled when the outlet appears; layout chains sharing a root are resumed and reused correctly when navigating between them.
+- **Fix:** during hydration a route parameter no longer replaces a server object of the same name (`/ui/{group}` and the `group` object).
+
+Validation: 807 of 807 tests pass (120 files), typecheck, build and packed-consumer export check.
+
 # Saola Client v1.18.0
 
 - **`App.Native`** (`NativeService`): the calls the native apps have (`App.Native.*`), on the web through browser APIs: notifications, files (IndexedDB), image picker and camera, audio record and play, speech, clipboard, share, links, contacts, location, biometrics, motion, vibration, torch, wake lock and status. Every call returns `{ ok, error, … }` and never throws; a browser without a feature answers `ok: false`. Views shared with native targets run unchanged on the web.

@@ -41,6 +41,8 @@ export interface HttpServiceInterface {
     put<T = any>(url: string, data?: any, options?: HttpRequestConfig): Promise<HttpResponse<T>>;
     patch<T = any>(url: string, data?: any, options?: HttpRequestConfig): Promise<HttpResponse<T>>;
     delete<T = any>(url: string, options?: HttpRequestConfig): Promise<HttpResponse<T>>;
+    /** Gửi tệp trong kho của app (`name` mà `App.Native.pickFile` trả về) kèm các trường chữ. */
+    upload<T = any>(url: string, field: string, name: string, fields?: Record<string, unknown>, options?: HttpRequestConfig): Promise<HttpResponse<T>>;
 
     // ─── Cancellation ───────────────────────────────────────────
     /** Cancel all pending requests */

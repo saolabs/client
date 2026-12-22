@@ -3,6 +3,7 @@ import { InitMode, InitModes } from "../contracts/common.js";
 import type { HtmlInterface } from "../contracts/ElementInterface.js";
 import type { ViewControllerInterface } from "../contracts/ViewControllerInterface.js";
 import { generateUUID } from "../helpers/utils.js";
+import BlockManager from "../services/BlockManager.js";
 import markerRegistry from "../services/MarkerRegistry.js";
 import type { SaoObjectType } from "../types/utils.js";
 
@@ -65,16 +66,23 @@ export class BlockOutlet implements BlockOutletInterface {
     /** Render — idempotent: markers đã trong DOM thì giữ nguyên (same-layout reuse) */
     render(): void {
         if (this.__destroyed__) return;
-        if (this.openTag.parentNode) return; // đã đặt — không đặt lại
+        if (this.openTag.parentNode) {
+            // Markers may already be placed by the parent container (e.g. Html/Reactive)
+            // before render() runs — still drain any pending block content.
+            BlockManager.fillLateOutlet(this);
+            return;
+        }
 
         if (!this.parentElement || !this.parentElement.element) return;
         const parentEl = this.parentElement.element;
         parentEl.appendChild(this.openTag);
         parentEl.appendChild(this.closeTag);
+        BlockManager.fillLateOutlet(this);
     }
 
     destroy(): void {
         this.__destroyed__ = true;
+        BlockManager.forgetOutlet(this);
         this.ctx.releaseElement?.(this);
         if (this.markerKey) {
             markerRegistry.remove(this.markerKey);

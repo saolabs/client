@@ -251,7 +251,7 @@ describe('mountView — @extends layout', () => {
         await vm.mountView('web.alone', {}, route('/alone'));
         expect(base.__ctrl__.lifecycleState).toBe('paused');
         expect(nested.__ctrl__.lifecycleState).toBe('paused');
-        expect(vm.pageCache.has('__layout__::layouts.base>layouts.nested-app')).toBe(true);
+        expect(vm.pageCache.has('__layout__::layouts.base')).toBe(true);
         mountedLog.length = 0;
 
         await vm.mountView('web.n1', {}, route('/n1'), 'pop');

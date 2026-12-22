@@ -23,6 +23,11 @@ export class BlockManagerService {
         this.listeners = new Map();
         /** Tracks children mounted into each outlet for cleanup */
         this.mountedChildren = new Map();
+        /**
+         * Tracks block content waiting for a conditionally rendered outlet
+         * (e.g. `@useBlock('sidebar')` inside `#if="drawer"`).
+         */
+        this.pendingOutlets = new Map();
     }
     add(block) {
         const key = block.name + (block.viewId ?? '');
@@ -65,7 +70,8 @@ export class BlockManagerService {
         }
     }
     addOutlet(key, outlet) {
-        if (!this.blockOutlets.has(key)) {
+        const cur = this.blockOutlets.get(key);
+        if (!cur || cur.__destroyed__) {
             this.blockOutlets.set(key, outlet);
         }
     }
@@ -103,10 +109,13 @@ export class BlockManagerService {
         for (const [, block] of this.blocks) {
             if (block.viewId !== viewId || !block.contentRenderFactory)
                 continue;
-            const outlet = this.findOutletByName(block.name);
-            if (!outlet)
-                continue;
             this.activeBlocks.set(block.name, block);
+            const outlet = this.findOutletByName(block.name);
+            if (!outlet || !outlet.openTag.parentNode) {
+                this.pendingOutlets.set(block.name, { viewId });
+                continue;
+            }
+            this.pendingOutlets.delete(block.name);
             this.mountBlockIntoOutlet(block, outlet);
         }
     }
@@ -236,6 +245,8 @@ export class BlockManagerService {
     findOutletByName(name) {
         let found = null;
         for (const [, outlet] of this.blockOutlets) {
+            if (outlet.__destroyed__)
+                continue;
             if (outlet.name === name)
                 found = outlet;
         }
@@ -251,6 +262,10 @@ export class BlockManagerService {
      */
     detachPageContent(viewId) {
         const result = new Map();
+        for (const [name, pending] of Array.from(this.pendingOutlets)) {
+            if (pending.viewId === viewId)
+                this.pendingOutlets.delete(name);
+        }
         for (const [name, block] of Array.from(this.activeBlocks)) {
             if (block.viewId !== viewId)
                 continue;
@@ -278,16 +293,75 @@ export class BlockManagerService {
      */
     restorePageContent(viewId, contents) {
         for (const [name, { fragment, children }] of contents) {
-            const outlet = this.findOutletByName(name);
-            if (outlet && outlet.closeTag.parentNode) {
-                outlet.closeTag.parentNode.insertBefore(fragment, outlet.closeTag);
-            }
-            if (outlet)
-                this.mountedChildren.set(this.outletKey(outlet), children);
             // Re-activate block của page này (blocks map còn giữ — pause không xoá)
             const block = this.blocks.get(name + viewId);
             if (block) {
                 this.activeBlocks.set(name, block);
+            }
+            const outlet = this.findOutletByName(name);
+            if (outlet && outlet.closeTag.parentNode) {
+                this.pendingOutlets.delete(name);
+                outlet.closeTag.parentNode.insertBefore(fragment, outlet.closeTag);
+                this.mountedChildren.set(this.outletKey(outlet), children);
+            }
+            else {
+                this.pendingOutlets.set(name, { viewId, restore: { fragment, children } });
+            }
+        }
+    }
+    /**
+     * Called by BlockOutlet.render() after its markers enter the DOM.
+     * Fills content that arrived earlier while this outlet did not exist yet
+     * (e.g. outlet inside `#if` during layout reuse or PageCache restore).
+     */
+    fillLateOutlet(outlet) {
+        if (outlet.__destroyed__ || !outlet.closeTag.parentNode)
+            return;
+        const pending = this.pendingOutlets.get(outlet.name);
+        if (!pending)
+            return;
+        const active = this.activeBlocks.get(outlet.name);
+        if (!active || active.viewId !== pending.viewId) {
+            this.pendingOutlets.delete(outlet.name);
+            return;
+        }
+        this.pendingOutlets.delete(outlet.name);
+        if (pending.restore) {
+            outlet.closeTag.parentNode.insertBefore(pending.restore.fragment, outlet.closeTag);
+            this.mountedChildren.set(this.outletKey(outlet), pending.restore.children);
+            return;
+        }
+        this.mountBlockIntoOutlet(active, outlet);
+        const mounted = this.mountedChildren.get(this.outletKey(outlet)) ?? [];
+        for (const child of mounted) {
+            if (child && typeof child.start === 'function')
+                child.start();
+        }
+    }
+    /**
+     * Called by BlockOutlet.destroy() before removing its DOM markers.
+     * Unregisters the destroyed instance so a replacement outlet with the same
+     * key can register, destroys its mounted children, and marks any active
+     * block it was holding as pending for the next outlet of the same name.
+     */
+    forgetOutlet(outlet) {
+        for (const [key, entry] of this.blockOutlets) {
+            if (entry === outlet) {
+                this.blockOutlets.delete(key);
+            }
+        }
+        const outletKey = this.outletKey(outlet);
+        const hadContent = this.mountedChildren.has(outletKey);
+        const children = this.mountedChildren.get(outletKey) ?? [];
+        for (const child of children) {
+            if (child && typeof child.destroy === 'function')
+                child.destroy();
+        }
+        this.mountedChildren.delete(outletKey);
+        if (hadContent) {
+            const active = this.activeBlocks.get(outlet.name);
+            if (active && active.viewId && !this.pendingOutlets.has(outlet.name)) {
+                this.pendingOutlets.set(outlet.name, { viewId: active.viewId });
             }
         }
     }
@@ -314,6 +388,10 @@ export class BlockManagerService {
      * clear outlet đang chứa content của nó + xoá block đăng ký.
      */
     unmountView(viewId) {
+        for (const [name, pending] of Array.from(this.pendingOutlets)) {
+            if (pending.viewId === viewId)
+                this.pendingOutlets.delete(name);
+        }
         for (const [name, block] of this.activeBlocks) {
             if (block.viewId === viewId) {
                 this.clearOutlet(name);
@@ -406,6 +484,7 @@ export class BlockManagerService {
         this.activeBlocks.clear();
         this.listeners.clear();
         this.mountedChildren.clear();
+        this.pendingOutlets.clear();
     }
 }
 export const BlockManager = new BlockManagerService();

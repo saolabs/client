@@ -286,6 +286,13 @@ export declare class Router {
      */
     match(path: string): RouteMatch | null;
     getCurrentRoute(): ActiveRoute | null;
+    /** Route đang mở ở dạng dùng chung mọi nền tảng (SaolaScript): cùng tên và hình dạng với app native. */
+    current(): {
+        name: string;
+        path: string;
+        params: Record<string, any>;
+        query: Record<string, any>;
+    } | null;
     /**
      * Start the router — attach event listeners and handle initial route.
      */

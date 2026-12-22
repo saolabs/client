@@ -91,6 +91,11 @@ export class NativeService {
         return file ?? fail('Không có tệp này.');
     }
 
+    /** Nội dung một tệp trong kho; ném lỗi khi không có (`App.Http.upload` dùng). */
+    async blob(name: string): Promise<Blob> {
+        return (await this.load(name)).blob;
+    }
+
     writeFile(name: string, text: string): Promise<NativeResult> {
         return reply(async () => { await this.save(plain(name), new Blob([String(text)], { type: 'text/plain' })); });
     }
@@ -130,7 +135,7 @@ export class NativeService {
             const [, browser = 'Browser', version = ''] = agent.match(/(Edg|OPR|Firefox|CriOS|Chrome)\/(\d+)/)
                 ?? agent.match(/Version\/()(\d+).*Safari/) ?? [];
             const names: Record<string, string> = { Edg: 'Edge', OPR: 'Opera', CriOS: 'Chrome', '': 'Safari' };
-            return { platform: 'Web', version, model: names[browser] ?? browser };
+            return { platform: 'Web', version, model: names[browser] ?? browser, uuid: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, today: new Date().toLocaleDateString('en-CA') };
         });
     }
 
@@ -155,6 +160,11 @@ export class NativeService {
             if (Number(seconds) > 0) setTimeout(show, Number(seconds) * 1000);
             else show();
         });
+    }
+
+    /** Chờ `ms` mili giây. Cùng tên trên iOS/Android, nên mã dùng chung không cần `setTimeout`. */
+    sleep(ms: number): Promise<NativeResult> {
+        return reply(() => new Promise<void>((done) => setTimeout(done, ms)));
     }
 
     vibrate(): Promise<NativeResult> {

@@ -1,5 +1,6 @@
 import { InitModes } from "../contracts/common.js";
 import { generateUUID } from "../helpers/utils.js";
+import BlockManager from "../services/BlockManager.js";
 import markerRegistry from "../services/MarkerRegistry.js";
 export class BlockOutlet {
     constructor({ ctx, parentElement = null, name, id = null, initMode = InitModes.CREATE }) {
@@ -51,16 +52,22 @@ export class BlockOutlet {
     render() {
         if (this.__destroyed__)
             return;
-        if (this.openTag.parentNode)
-            return; // đã đặt — không đặt lại
+        if (this.openTag.parentNode) {
+            // Markers may already be placed by the parent container (e.g. Html/Reactive)
+            // before render() runs — still drain any pending block content.
+            BlockManager.fillLateOutlet(this);
+            return;
+        }
         if (!this.parentElement || !this.parentElement.element)
             return;
         const parentEl = this.parentElement.element;
         parentEl.appendChild(this.openTag);
         parentEl.appendChild(this.closeTag);
+        BlockManager.fillLateOutlet(this);
     }
     destroy() {
         this.__destroyed__ = true;
+        BlockManager.forgetOutlet(this);
         this.ctx.releaseElement?.(this);
         if (this.markerKey) {
             markerRegistry.remove(this.markerKey);

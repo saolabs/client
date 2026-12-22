@@ -17,6 +17,7 @@
 
 import { app } from '../helpers/app.js';
 import { AuthService } from './AuthService.js';
+import type { NativeService } from './NativeService.js';
 
 // ─── Types ──────────────────────────────────────────────────────
 
@@ -427,6 +428,18 @@ export class HttpService {
 
     delete<T = any>(url: string, options?: HttpRequestConfig) {
         return this.request<T>('DELETE', url, null, options);
+    }
+
+    /**
+     * Gửi tệp trong kho của app (`name` mà `App.Native.pickFile`/`pickImage`/`capture` trả về) kèm các trường chữ.
+     * Cùng chữ ký trên iOS và Android.
+     */
+    async upload<T = any>(url: string, field: string, name: string, fields: Record<string, unknown> = {}, options?: HttpRequestConfig) {
+        const form = new FormData();
+        for (const [key, value] of Object.entries(fields)) if (value !== null && value !== undefined) form.append(key, String(value));
+        form.append(field, await app<NativeService>('Native').blob(name), name);
+        // hai tệp gửi cùng một URL không được hủy nhau
+        return this.request<T>('POST', url, form, { timeout: 120000, dedupe: 'parallel', ...options });
     }
 
     // ─── Cancellation ───────────────────────────────────────────

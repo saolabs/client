@@ -22,6 +22,8 @@ export declare class NativeService {
     private forget;
     private save;
     private load;
+    /** Nội dung một tệp trong kho; ném lỗi khi không có (`App.Http.upload` dùng). */
+    blob(name: string): Promise<Blob>;
     writeFile(name: string, text: string): Promise<NativeResult>;
     readFile(name: string): Promise<NativeResult>;
     deleteFile(name: string): Promise<NativeResult>;
@@ -29,6 +31,8 @@ export declare class NativeService {
     info(): Promise<NativeResult>;
     status(): Promise<NativeResult>;
     notify(title: string, body: string, seconds?: number): Promise<NativeResult>;
+    /** Chờ `ms` mili giây. Cùng tên trên iOS/Android, nên mã dùng chung không cần `setTimeout`. */
+    sleep(ms: number): Promise<NativeResult>;
     vibrate(): Promise<NativeResult>;
     speak(text: string): Promise<NativeResult>;
     keepAwake(on: boolean): Promise<NativeResult>;

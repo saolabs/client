@@ -563,6 +563,11 @@ export class Router {
     getCurrentRoute() {
         return this.currentRoute;
     }
+    /** Route đang mở ở dạng dùng chung mọi nền tảng (SaolaScript): cùng tên và hình dạng với app native. */
+    current() {
+        const active = this.currentRoute;
+        return active ? { name: active.$route.name ?? '', path: active.$urlPath, params: active.$params, query: active.$query } : null;
+    }
     // ─── Lifecycle ──────────────────────────────────────────────
     /**
      * Start the router — attach event listeners and handle initial route.
