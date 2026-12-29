@@ -318,6 +318,45 @@ describe('Router boot hydration', () => {
         expect(container.querySelector('h1')!.textContent).toContain('1');
     });
 
+    // `/agent/<đã gỡ>`: route có, bản ghi không → server vẽ trang lỗi thay cho view của route.
+    describe('URL có route nhưng server trả một view khác', () => {
+        const boot = (view: string, revision?: string) => {
+            window.history.pushState({}, '', '/about');
+            vm.init({
+                container, revision, ssr: { view, viewId: HOME_ID },
+                registry: { 'web.errors.not-found': makeHomeFactory(), 'web.modules.intro': makeHomeFactory() },
+            });
+            router.start();
+            return frame();
+        };
+
+        it('trang lỗi của server → hydrate trang đó, giữ route của URL', async () => {
+            const served = container.querySelector('#home-page')!;
+            await boot('web.errors.not-found', 'r1');
+            expect(container.querySelector('#home-page')).toBe(served);
+            expect(container.querySelector('#about-page')).toBeNull();
+            expect(router.getCurrentRoute()!.$urlPath).toBe('/about');
+            container.querySelector('button')!.click();
+            await frame();
+            expect(container.querySelector('h1')!.textContent).toContain('1');
+
+            router.navigate('/');
+            await frame();
+            router.navigate('/about');
+            await frame();
+            expect(container.querySelector('#about-page')).not.toBeNull();
+        });
+
+        it.each([
+            ['không phải trang lỗi (trang giới thiệu cho khách)', 'web.modules.intro', 'r1'],
+            ['host tĩnh trả 404.html cho mọi URL không có tệp', 'web.errors.not-found', undefined],
+            ['trang lỗi mà client không có', 'web.errors.khong-co', 'r1'],
+        ])('%s → dựng view của route như cũ', async (_label, view, revision) => {
+            await boot(view, revision);
+            expect(container.querySelector('#about-page')).not.toBeNull();
+        });
+    });
+
     it('điều hướng tới path ngoài bảng route → tải trang thật (server trả lời), không nuốt click', async () => {
         router.start();
         await frame();

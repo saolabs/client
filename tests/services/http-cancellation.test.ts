@@ -69,7 +69,7 @@ it('timeout works with a caller signal and listeners/timers are released after f
     await vi.advanceTimersByTimeAsync(10);
     expect(requests[0].signal.aborted).toBe(true);
     requests[0].resolve(ok());
-    expect((await result).name).toBe('AbortError');
+    expect(await result).toMatchObject({ name: 'AbortError', timedOut: true });
     expect(remove).toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
 });
@@ -80,6 +80,6 @@ it('cancelAll also aborts a request waiting in an asynchronous interceptor', asy
     http.addInterceptor({ request: config => new Promise(r => { resolve = () => r(config); }) });
     const result = http.get('/items').catch(error => error);
     http.cancelAll(); resolve({});
-    expect((await result).name).toBe('AbortError');
+    expect(await result).toMatchObject({ name: 'AbortError', timedOut: false });
     expect(fetch).not.toHaveBeenCalled();
 });

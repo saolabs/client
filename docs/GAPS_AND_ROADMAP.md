@@ -269,7 +269,8 @@ onError(err: unknown, info: { phase: 'render'|'update'|'async', path: string }):
 |---|---|---|
 | `Component.ts` (`guardChildMount`) | `render` | cô lập nguyên subtree `@include`; `mountFallback()` dọn DOM dở dang rồi chèn fallback giữa markers |
 | `Reactive.ts` (`render` → `_render`) | `update` (đã mounted) / `render` | lỗi sau tương tác — trước đây nằm ngoài mọi try/catch |
-| `ViewManager.renderPageView` Case 2/3 | `async` | fetch hỏng: trước chỉ log → skeleton treo vĩnh viễn |
+| `ViewManager.fetchViewData` (Case 2/3) | `async` | fetch hỏng: trước chỉ log → skeleton treo vĩnh viễn. Không boundary nào nhận thì: máy chủ từ chối kèm `view` trong phong bì → dựng view đó (trang 404 của app); còn lại → màn báo (`loadErrorScreen.ts`) theo loại lỗi, thử lại bằng nút hoặc sự kiện `online`. Bản build không có máy chủ (không `apiUrl`) giữ hành vi cũ |
+| `Router.handleRoute` (trang đầu) | `initial` | URL không ra được view của route. Web SSR: máy chủ thật vẽ một view trong thư mục `errors` (`app.errors.not-found`) cho URL có route (bản ghi đã mất) → hydrate view đó, giữ route; view khác thì vẫn dựng view của route. Bản dist có `apiUrl`: URL ngoài bảng route → `unroutedView` hỏi máy chủ, rồi theo dòng `fetchViewData` ở trên |
 
 **Bất biến (có test):** boundary gần nhất thắng · `onError` tự throw → bỏ qua
 boundary đó, bubble tiếp, **không lặp vô hạn** (cờ `_handlingError`) · không

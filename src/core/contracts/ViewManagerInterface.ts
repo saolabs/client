@@ -46,6 +46,10 @@ export interface ViewManagerInterface {
     hasSSRBoot?(): boolean;
     /** View the server rendered for the first page, not consumed */
     ssrBootView?(): string | null;
+    /** `view` is the error page of a live server, and this app can hydrate it */
+    isServerErrorView?(view: string): boolean;
+    /** Dist build: the view that asks the server what a URL outside the route table is; null when there is no server to ask */
+    unroutedView?(): string | null;
     /** Lấy + consume viewId SSR cho view name (chỉ trả 1 lần, cho route đầu) */
     consumeSSRViewId?(viewName: string): string | null;
     /** Unmount all active views */
