@@ -5,6 +5,7 @@
 export { Application } from './src/core/app/Application.js';
 export { app } from './src/core/helpers/app.js';
 export { auth } from './src/core/helpers/auth.js';
+export { href, go, text, trans } from './src/core/helpers/shortcuts.js';
 export { default as App } from './src/core/bootstrap/app.js';
 export { defineBundle, loadBundles, mergeBundles, bootBundles, applyBundleCss } from './src/core/bootstrap/bundle.js';
 export type { SaolaBundle, MergedBundles, ViewFactory, ServiceFactory, MergeOptions } from './src/core/contracts/BundleInterface.js';

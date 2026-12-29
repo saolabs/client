@@ -1,3 +1,7 @@
+# Saola Client v1.21.0
+
+- **`import { href, go, text, trans } from '@saolabs/client'`** for `.ts` files: the same calls as `App.Router.href`, `App.Router.go`, `App.Helper.text` and `App.Helper.trans`. Each call reads the running application, so a module may import them before boot. In a `.sao` view of a Rust project they need no import (`saola-compiler` 0.0.22). On iOS, macOS and Android the import needs `saola-native` 0.4.14.
+
 # Saola Client v1.20.0
 
 - **`App.Auth.oauth(start, exchange, scheme, query)`** in Tauri apps, the call the native apps already have: the sign-in page opens in the person's own browser (Google refuses web views) and comes back through the app's URL scheme. The page gets a secret `state`; the exchange sends it with the ticket, so the server can refuse a ticket the app did not start. `App.Auth.canOauth` tells whether it works here; on the website keep a plain link. Needs `saola-tauri` 0.2.
