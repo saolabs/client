@@ -1,6 +1,8 @@
 # Saola Client v1.21.0
 
 - **`import { href, go, text, trans } from '@saolabs/client'`** for `.ts` files: the same calls as `App.Router.href`, `App.Router.go`, `App.Helper.text` and `App.Helper.trans`. Each call reads the running application, so a module may import them before boot. In a `.sao` view of a Rust project they need no import (`saola-compiler` 0.0.22). On iOS, macOS and Android the import needs `saola-native` 0.4.14.
+- **A page whose data cannot be loaded says so** instead of staying blank: no connection, page not found (404), no access (403) or a server error, with «Try again» and a way back. It tries again by itself when the connection returns.
+- **Fix:** `App.Auth` requests (session and bearer) send `Accept-Language` with the language on screen. On a device set to English, an app in Vietnamese got its sign-in errors in English.
 
 # Saola Client v1.20.0
 
