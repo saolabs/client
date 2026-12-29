@@ -21,6 +21,9 @@ export class AuthService {
     get revision() { return this.context.revision; }
     get client() { var _a; return (_a = this.context).client ?? (_a.client = new AuthClient(this)); }
     get defaultGuard() { return this.context.defaultGuard; }
+    /** The language on screen, set by `App.Helper`: the clients send it, so the server words its answers (a refused sign-in) in it. */
+    get locale() { return this.context.locale; }
+    set locale(locale) { this.context.locale = locale; }
     /** Switch this app to token transport (no cookie, no CSRF); see {@link BearerAuthClient}. */
     useBearer(config) {
         this.context.client?.destroy();

@@ -59,6 +59,11 @@ type RenderPageViewError = {
 type RenderPageViewCancelled = {
     type: 'cancelled';
     message: string;
+    /** Máy chủ trả lời URL này bằng một view khác (trang 404 của app): mountView dựng view đó. */
+    instead?: {
+        view: string;
+        data: Record<string, any>;
+    };
     view: ViewInterface;
     result: null;
     superView: null;
@@ -127,6 +132,10 @@ export declare class ViewManager implements ViewManagerInterface {
     /** Không còn render `@await` nào đang bay — nội dung thật đã vào DOM. */
     get isSettled(): boolean;
     private navigationGeneration;
+    /** Huỷ khi điều hướng khác bắt đầu: đóng màn báo mất kết nối của lượt cũ. */
+    private navigationAbort;
+    /** Trang `@await` chưa có dữ liệu: rời đi thì huỷ. Cất vào PageCache thì lần sau quay lại là trang trống, không ai tải nữa. */
+    private unloadedPages;
     store: StoreService;
     blockManager: BlockManagerService;
     sectionManager: SectionManagerService;
@@ -138,6 +147,7 @@ export declare class ViewManager implements ViewManagerInterface {
     isViewMounted(path: string): boolean;
     /** Invalidate async render/fetch work owned by the current navigation. */
     cancelNavigation(): void;
+    private nextNavigation;
     /**
      * Destroy ViewManager hoàn toàn — dọn sạch mọi view, DOM, state.
      * Gọi khi teardown app (hot reload, test cleanup, unmount root).
@@ -279,6 +289,19 @@ export declare class ViewManager implements ViewManagerInterface {
      * sau đó mới tới `data-view-name`/`data-view-id`; marker scan là fallback.
      */
     private discoverChainViewId;
+    /**
+     * Tải dữ liệu của view `@await`/`@fetch`. Không tải được mà view không tự xử lý lỗi (`onError`) thì:
+     *   - máy chủ từ chối kèm một view: đó là câu trả lời — chính view này thì dựng với dữ liệu kèm theo, view khác
+     *     (trang 404 của app) thì trả `instead`;
+     *   - còn lại: hiện màn báo và chờ ở đây tới khi tải được, nên nơi gọi dựng tiếp như chưa có gì xảy ra.
+     *
+     * `back` được hỏi lúc màn báo mở ra: cách rời đi, nếu có chỗ để về.
+     * `null`: không tải được và đừng chờ — đã có điều hướng khác, view đã tự xử lý lỗi, request bị chủ động huỷ, hoặc
+     * bản build không có máy chủ nào để hỏi.
+     */
+    private fetchViewData;
+    /** Bản tĩnh hay `file://` không khai báo `apiUrl` thì dữ liệu trang vốn không có, không phải là đang mất kết nối. */
+    private hasServer;
     renderPageView(view: ViewInterface, data: Record<string, any>, mountRoot?: HtmlInterface | null, initMode?: InitMode, cache?: boolean, renderLevel?: number, navigationGeneration?: number): Promise<RenderPageViewResult>;
     /**
      * Mount view khi navigate — luồng chuẩn (ROUTE_RENDER_FLOW.md):
@@ -296,6 +319,8 @@ export declare class ViewManager implements ViewManagerInterface {
     private localeInvalidated;
     /** Trang dựng dưới danh tính đăng nhập cũ: rời đi thì huỷ, không cất vào PageCache. */
     private authStalePages;
+    /** Lượt điều hướng đang chạy bắt đầu từ một trang còn dùng được (không phải lần mở đầu). */
+    private hasPageBehind;
     /**
      * Danh tính đăng nhập đổi (đăng nhập, đăng xuất, đổi người dùng): mọi trang đã dựng mang dữ liệu của người trước.
      * Xoá PageCache, và trang đang hiển thị — vẫn để nguyên cho tới khi rời — sẽ bị huỷ thay vì được cất, để quay lại
@@ -447,6 +472,16 @@ export declare class ViewManager implements ViewManagerInterface {
     hasSSRBoot(): boolean;
     /** The page the server rendered, before it is consumed: what a URL outside the route table (a 404) still hydrates. */
     ssrBootView(): string | null;
+    /**
+     * `view` là trang lỗi (nằm trong thư mục `errors`, như Laravel) mà máy chủ vẽ cho URL đang mở, và client có nó để hydrate.
+     * Trang tĩnh (không có revision) không tính: host tĩnh trả cùng một `404.html` cho mọi URL không có tệp, kể cả URL có route.
+     */
+    isServerErrorView(view: string): boolean;
+    /**
+     * Bản dist mở thẳng một URL ngoài bảng route: view này không có nội dung, chỉ để `fetchViewData` hỏi máy chủ rồi nhường chỗ
+     * cho view máy chủ trả lời hoặc màn báo.
+     */
+    unroutedView(): string | null;
     /**
      * Lấy viewId SSR cho một view name nếu nó là entry server đã render, rồi
      * CONSUME (xoá) — đảm bảo chỉ route ĐẦU TIÊN hydrate; navigate sau là CSR.

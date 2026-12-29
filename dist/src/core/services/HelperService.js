@@ -127,6 +127,8 @@ export class HelperService {
             document.documentElement.lang = locale;
         this.App?.Http?.setHeader?.('Accept-Language', locale);
         this.App?.API?.getHttpService?.()?.setHeader?.('Accept-Language', locale);
+        if (this.App?.Auth)
+            this.App.Auth.locale = locale;
         this.syncHeld();
     }
     /** Tells the server which dictionaries this app already holds, so page data does not carry them again. */

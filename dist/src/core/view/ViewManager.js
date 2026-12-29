@@ -28,11 +28,26 @@ import { activateView, claimHydratedView, commitView } from "../helpers/view.js"
 import markerRegistry from "../services/MarkerRegistry.js";
 import logger from "../services/LoggerService.js";
 import { StoreService } from "../services/StoreService.js";
+import { View } from "./View.js";
 import { InitModes } from "../contracts/common.js";
 import { OOTEnum } from "../types/utils.js";
 import { app } from "../helpers/app.js";
+import { openLoadErrorScreen } from "./loadErrorScreen.js";
 function isRenderableObject(result) {
     return typeof result === 'object' && result !== null && 'saoType' in result;
+}
+/** Xem `ViewManager.unroutedView`. */
+const UNROUTED_VIEW = 'saola.unrouted';
+/** Lỗi tải dữ liệu trang thuộc loại nào với người dùng; null: request bị chủ động huỷ, không phải lỗi. */
+function loadErrorKind(err) {
+    const status = err?.response?.statusCode;
+    if (status === undefined)
+        return err?.name !== 'AbortError' || err.timedOut === true ? 'unreachable' : null;
+    if (status >= 500)
+        return 'unreachable';
+    if (status === 404 || status === 410)
+        return 'missing';
+    return status === 401 || status === 403 || status === 419 ? 'forbidden' : 'refused';
 }
 export class ViewManager {
     /** Không còn render `@await` nào đang bay — nội dung thật đã vào DOM. */
@@ -98,6 +113,10 @@ export class ViewManager {
          */
         this.pendingAsyncRenders = 0;
         this.navigationGeneration = 0;
+        /** Huỷ khi điều hướng khác bắt đầu: đóng màn báo mất kết nối của lượt cũ. */
+        this.navigationAbort = new AbortController();
+        /** Trang `@await` chưa có dữ liệu: rời đi thì huỷ. Cất vào PageCache thì lần sau quay lại là trang trống, không ai tải nữa. */
+        this.unloadedPages = new WeakSet();
         this.store = StoreService.instance("ViewManager");
         this.blockManager = BlockManager;
         this.sectionManager = SectionManager;
@@ -129,6 +148,8 @@ export class ViewManager {
         this.localeInvalidated = false;
         /** Trang dựng dưới danh tính đăng nhập cũ: rời đi thì huỷ, không cất vào PageCache. */
         this.authStalePages = new WeakSet();
+        /** Lượt điều hướng đang chạy bắt đầu từ một trang còn dùng được (không phải lần mở đầu). */
+        this.hasPageBehind = false;
         // ─── PageCache integration ──────────────────────────────────
         /** bfcache-style cache cho trang đã ghé (ROUTE_RENDER_FLOW.md §8) */
         this.pageCache = new PageCacheService();
@@ -157,14 +178,19 @@ export class ViewManager {
     }
     /** Invalidate async render/fetch work owned by the current navigation. */
     cancelNavigation() {
-        this.navigationGeneration++;
+        this.nextNavigation();
+    }
+    nextNavigation() {
+        this.navigationAbort.abort();
+        this.navigationAbort = new AbortController();
+        return ++this.navigationGeneration;
     }
     /**
      * Destroy ViewManager hoàn toàn — dọn sạch mọi view, DOM, state.
      * Gọi khi teardown app (hot reload, test cleanup, unmount root).
      */
     destroy() {
-        this.navigationGeneration++;
+        this.nextNavigation();
         // 1. Stop và destroy tất cả views đang active
         this.unmountAll();
         // 2. Dọn PageCache
@@ -662,6 +688,92 @@ export class ViewManager {
         }
         return null;
     }
+    /**
+     * Tải dữ liệu của view `@await`/`@fetch`. Không tải được mà view không tự xử lý lỗi (`onError`) thì:
+     *   - máy chủ từ chối kèm một view: đó là câu trả lời — chính view này thì dựng với dữ liệu kèm theo, view khác
+     *     (trang 404 của app) thì trả `instead`;
+     *   - còn lại: hiện màn báo và chờ ở đây tới khi tải được, nên nơi gọi dựng tiếp như chưa có gì xảy ra.
+     *
+     * `back` được hỏi lúc màn báo mở ra: cách rời đi, nếu có chỗ để về.
+     * `null`: không tải được và đừng chờ — đã có điều hướng khác, view đã tự xử lý lỗi, request bị chủ động huỷ, hoặc
+     * bản build không có máy chủ nào để hỏi.
+     */
+    async fetchViewData(ctrl, url, generation, isPage, back) {
+        const App = app();
+        let screen = null;
+        this.unloadedPages.add(ctrl);
+        try {
+            for (;;) {
+                let response;
+                let instead;
+                try {
+                    response = await App.Http.get(url, undefined, this.fetchOptions);
+                    // Trang này không có gì để dựng: máy chủ trả 200 thì cũng chỉ view kèm theo là dùng được.
+                    if (ctrl.path === UNROUTED_VIEW)
+                        throw Object.assign(new Error(`No client route for ${url}`), { response: { ...response, statusCode: 404 } });
+                }
+                catch (err) {
+                    if (!this.isNavigationCurrent(generation))
+                        return null;
+                    if (ctrl.handleError(err, { phase: 'async', path: ctrl.path }).handled) {
+                        this.unloadedPages.delete(ctrl);
+                        return null;
+                    }
+                    logger.error(`Error fetching async data for view "${ctrl.path}":`, err);
+                    if (!this.hasServer(ctrl)) {
+                        this.unloadedPages.delete(ctrl);
+                        return null;
+                    }
+                    const kind = loadErrorKind(err);
+                    if (!kind)
+                        return null;
+                    const refusal = err.response;
+                    const named = kind !== 'unreachable' ? refusal.data?.view : null;
+                    const isOwn = typeof named === 'string'
+                        && (!isPage || this.resolveRegistryKey(named) === this.resolveRegistryKey(ctrl.path));
+                    if (isOwn || (typeof named === 'string' && this.hasView(named))) {
+                        response = refusal;
+                        if (!isOwn)
+                            instead = named;
+                    }
+                    else {
+                        if (screen?.kind !== kind) {
+                            screen?.close();
+                            const goBack = back();
+                            const goHome = kind !== 'unreachable' && ctrl.urlPath !== '/' && App.Router?.match?.('/')
+                                ? () => App.Router.navigate('/') : undefined;
+                            screen = openLoadErrorScreen(kind, this.navigationAbort.signal, goBack ? { to: 'back', go: goBack } : goHome && { to: 'home', go: goHome });
+                        }
+                        await screen.retry();
+                        if (!this.isNavigationCurrent(generation))
+                            return null;
+                        continue;
+                    }
+                }
+                if (!this.isNavigationCurrent(generation))
+                    return null;
+                if (screen) {
+                    // App mở lúc mất mạng: token còn nhưng chưa hỏi được là của ai, dựng trang ngay thì ra giao diện khách.
+                    const auth = app.has('Auth') ? app('Auth') : null;
+                    if (auth && !auth.check())
+                        await auth.restore();
+                    if (!this.isNavigationCurrent(generation))
+                        return null;
+                }
+                const data = this.extractAsyncData(response);
+                if (!instead)
+                    this.unloadedPages.delete(ctrl);
+                return { data, instead };
+            }
+        }
+        finally {
+            screen?.close();
+        }
+    }
+    /** Bản tĩnh hay `file://` không khai báo `apiUrl` thì dữ liệu trang vốn không có, không phải là đang mất kết nối. */
+    hasServer(ctrl) {
+        return !!(ctrl.getConfig('fetch')?.url || this.dataEndpoint || this.contextRevision);
+    }
     async renderPageView(view, data, mountRoot = null, initMode = InitModes.CREATE, cache = false, renderLevel = 0, navigationGeneration = this.navigationGeneration) {
         try {
             if (!this.isNavigationCurrent(navigationGeneration)) {
@@ -705,7 +817,6 @@ export class ViewManager {
             }
             // ── Resolve fetch URL từ ViewController config hoặc fallback Router ──
             const App = app();
-            const Http = App.Http;
             const fetchConfig = config.fetch;
             const fetchUrl = (config.hasAwaitData && fetchConfig?.url) ? fetchConfig.url : resolveViewDataUrl(App.Router.getFullUrl(), this.dataEndpoint);
             // ── Case 2: Có async + có prerender → prerender skeleton trước, fetch sau ──
@@ -721,13 +832,22 @@ export class ViewManager {
                 }
                 // Fire-and-forget: fetch data → re-render → swap skeleton → main
                 this.pendingAsyncRenders++;
-                Http.get(fetchUrl, undefined, this.fetchOptions).then(async (response) => {
+                // Lúc màn báo hiện thì Router đã ghi URL của trang này (chưa ghi ở đây), nên «Quay lại» là Back thật.
+                const back = () => window.history.length > 1 ? () => window.history.back() : undefined;
+                this.fetchViewData(ctrl, fetchUrl, navigationGeneration, renderLevel === 0, back).then(async (loaded) => {
                     // Route mới hoặc manager teardown đã bắt đầu: tuyệt đối không
                     // render/mount kết quả cũ trở lại root DOM.
                     if (renderGeneration !== this.navigationGeneration
-                        || ctrl.lifecycleState === 'destroyed')
+                        || ctrl.lifecycleState === 'destroyed' || !loaded)
                         return;
-                    const asyncData = this.extractAsyncData(response);
+                    const { data: asyncData, instead } = loaded;
+                    if (instead) {
+                        // Bỏ URL của trang này để mountView không coi là «đã đứng đúng trang», và huỷ nó thay vì cất đi.
+                        const $uri = ctrl.urlPath;
+                        ctrl.urlPath = null;
+                        await this.mountView(instead, asyncData, { $uri });
+                        return;
+                    }
                     if (hasData(asyncData)) {
                         ctrl.updateData(asyncData);
                     }
@@ -782,12 +902,10 @@ export class ViewManager {
                 }).catch((err) => {
                     if (!this.isNavigationCurrent(renderGeneration))
                         return;
-                    // Fetch hỏng khi skeleton đang hiển thị: không có boundary thì
-                    // trước giờ chỉ log → skeleton treo vĩnh viễn. Đưa vào boundary
-                    // để view tự hiện trạng thái lỗi.
+                    // Lỗi tải dữ liệu đã xử lý trong fetchViewData; tới đây là lỗi khi dựng nội dung thật.
                     const handled = ctrl.handleError(err, { phase: 'async', path: ctrl.path }).handled;
                     if (!handled)
-                        logger.error(`Error fetching async data for view "${ctrl.path}":`, err);
+                        logger.error(`Error rendering view "${ctrl.path}" after async data fetch:`, err);
                 }).finally(() => {
                     this.pendingAsyncRenders--;
                     // Nội dung thật vừa thay chỗ skeleton. Ai đã trang trí DOM
@@ -801,23 +919,15 @@ export class ViewManager {
                 return prerenderResult;
             }
             // ── Case 3: Có async + không prerender → await fetch rồi render ──
-            let asyncData = {};
-            try {
-                const response = await Http.get(fetchUrl, undefined, this.fetchOptions);
-                if (!this.isNavigationCurrent(navigationGeneration))
-                    return this.createRenderPageViewCancelled(view);
-                asyncData = this.extractAsyncData(response);
-            }
-            catch (err) {
-                if (!this.isNavigationCurrent(navigationGeneration)) {
-                    return this.createRenderPageViewCancelled(view);
-                }
-                const handled = ctrl.handleError(err, { phase: 'async', path: ctrl.path }).handled;
-                if (!handled)
-                    logger.error(`Error fetching async data for view "${ctrl.path}":`, err);
-            }
+            // Chưa rời trang cũ: «Quay lại» là bỏ lượt điều hướng này.
+            const back = () => this.hasPageBehind ? () => this.cancelNavigation() : undefined;
+            const loaded = await this.fetchViewData(ctrl, fetchUrl, navigationGeneration, renderLevel === 0, back);
             if (!this.isNavigationCurrent(navigationGeneration)) {
                 return this.createRenderPageViewCancelled(view);
+            }
+            const asyncData = loaded?.data ?? {};
+            if (loaded?.instead) {
+                return { ...this.createRenderPageViewCancelled(view), instead: { view: loaded.instead, data: asyncData } };
             }
             if (!hasData(asyncData)) {
                 logger.warn(`View "${ctrl.path}" has async data config but fetch returned no data.`);
@@ -860,11 +970,12 @@ export class ViewManager {
             return null; // đã đứng đúng trang này
         }
         // Mọi async work của navigation trước trở thành stale từ thời điểm này.
-        const navigationGeneration = ++this.navigationGeneration;
+        const navigationGeneration = this.nextNavigation();
         // Head tags (title/meta) từ trang trước không được rò rỉ sang trang mới —
         // mountViewSections() của layout/page mới sẽ set lại đúng phần chúng khai báo.
         this.sectionManager.resetPageHead();
         const oldPageView = this.currentPageView;
+        this.hasPageBehind = oldPageView !== null && !this.unloadedPages.has(oldPageView.__ctrl__);
         const oldLayoutView = this.currentLayoutView;
         const oldLayoutChain = [...this.currentLayoutChain];
         // BlockManager hiện đăng ký block theo outlet dùng chung. Với page
@@ -910,6 +1021,8 @@ export class ViewManager {
         const renderResult = await this.renderPageView(view, data ?? {}, this.rootElement, InitModes.CREATE, false, 0, navigationGeneration);
         if (renderResult.type === 'cancelled') {
             view.__ctrl__.destroy();
+            if (renderResult.instead)
+                return this.mountView(renderResult.instead.view, renderResult.instead.data, route, navigationType);
             if (oldPageView && oldPageDeactivated) {
                 this.restoreDeactivatedPage(oldPageView, oldLayoutView);
             }
@@ -1206,7 +1319,7 @@ export class ViewManager {
         const urlPath = ctrl.urlPath;
         const cacheConfig = ctrl.getConfig('cache');
         const ttl = typeof cacheConfig === 'object' && cacheConfig?.ttl != null ? cacheConfig.ttl : undefined;
-        if (!urlPath || cacheConfig === false || ttl === 0 || this.authStalePages.has(pageView)) {
+        if (!urlPath || cacheConfig === false || ttl === 0 || this.authStalePages.has(pageView) || this.unloadedPages.has(ctrl)) {
             ctrl.destroy();
             return;
         }
@@ -1495,7 +1608,7 @@ export class ViewManager {
             console.warn('[ViewManager] hydrateView: __SSR_VIEW_ID__ không có. Fallback → mountView.');
             return this.mountView(name, data, route);
         }
-        const navigationGeneration = ++this.navigationGeneration;
+        const navigationGeneration = this.nextNavigation();
         // HTML server của lượt này là nguồn duy nhất để claim marker — bỏ index
         // của lượt hydrate trước (bfcache / test / re-hydrate) trước khi quét.
         markerRegistry.invalidateIndex();
@@ -1576,6 +1689,27 @@ export class ViewManager {
     /** The page the server rendered, before it is consumed: what a URL outside the route table (a 404) still hydrates. */
     ssrBootView() {
         return this.ssrBoot?.view ?? null;
+    }
+    /**
+     * `view` là trang lỗi (nằm trong thư mục `errors`, như Laravel) mà máy chủ vẽ cho URL đang mở, và client có nó để hydrate.
+     * Trang tĩnh (không có revision) không tính: host tĩnh trả cùng một `404.html` cho mọi URL không có tệp, kể cả URL có route.
+     */
+    isServerErrorView(view) {
+        return !!this.contextRevision && /(^|\.)errors\./.test(view) && this.hasView(view);
+    }
+    /**
+     * Bản dist mở thẳng một URL ngoài bảng route: view này không có nội dung, chỉ để `fetchViewData` hỏi máy chủ rồi nhường chỗ
+     * cho view máy chủ trả lời hoặc màn báo.
+     */
+    unroutedView() {
+        if (!this.dataEndpoint)
+            return null;
+        this.registerView(UNROUTED_VIEW, () => {
+            const view = new View(UNROUTED_VIEW, 'view');
+            view.__ctrl__.setup({ superView: null, data: {}, hasAwaitData: true, render: () => null });
+            return view;
+        });
+        return UNROUTED_VIEW;
     }
     /**
      * Lấy viewId SSR cho một view name nếu nó là entry server đã render, rồi

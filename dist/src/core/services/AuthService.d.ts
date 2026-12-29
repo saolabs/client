@@ -32,6 +32,7 @@ type Context = {
     client?: AuthClient | BearerAuthClient;
     transitions: number;
     lastUnauthorizedCheck: number;
+    locale?: string;
 };
 /** Client view of server authentication. login/logout record successful server actions; they make no HTTP requests. */
 export declare class AuthService {
@@ -42,6 +43,9 @@ export declare class AuthService {
     get revision(): number;
     get client(): AuthClient | BearerAuthClient;
     get defaultGuard(): string;
+    /** The language on screen, set by `App.Helper`: the clients send it, so the server words its answers (a refused sign-in) in it. */
+    get locale(): string | undefined;
+    set locale(locale: string | undefined);
     /** Switch this app to token transport (no cookie, no CSRF); see {@link BearerAuthClient}. */
     useBearer(config: BearerAuthConfig): BearerAuthClient;
     /** Whether {@link oauth} works here: a Tauri app signed in with tokens. On the website a plain link to the sign-in page does it. */

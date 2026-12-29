@@ -89,7 +89,8 @@ export class HttpService {
         };
         linkSignal(options.signal);
         let requestKey;
-        const timeoutId = setTimeout(() => controller.abort(), options.timeout ?? this.timeout);
+        let timedOut = false;
+        const timeoutId = setTimeout(() => { timedOut = true; controller.abort(); }, options.timeout ?? this.timeout);
         try {
             let config = {
                 ...options,
@@ -240,7 +241,8 @@ export class HttpService {
                     error = await i.error(error);
             }
             if (controller.signal.aborted || error.name === 'AbortError') {
-                throw Object.assign(new Error('Request cancelled'), { name: 'AbortError', cause: error });
+                // `timedOut`: máy chủ không kịp trả lời, khác với bị chủ động huỷ.
+                throw Object.assign(new Error('Request cancelled'), { name: 'AbortError', cause: error, timedOut });
             }
             throw error;
         }
