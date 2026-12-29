@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { AuthService } from '../src/core/services/AuthService';
 import { HelperService } from '../src/core/services/HelperService';
 import { readBootConfig } from '../src/core/bootstrap/ssr';
 import { Router } from '../src/core/routers/Router';
@@ -79,6 +80,7 @@ it('renders real compiled translations and remounts page plus layout when switch
     shared.set('Http', { setHeader: httpHeader });
     const apiHeader = vi.fn();
     shared.set('API', { getHttpService: () => ({ setHeader: apiHeader }) });
+    const auth = new AuthService(); shared.set('Auth', auth);
     document.body.innerHTML = '<div id="app-root"></div>';
     vm = new ViewManager(shared); shared.set('View', vm);
     vm.init({ systemData: { __layout__: '' }, container: document.getElementById('app-root')!, registry: { 'fixtures.i18n-page': I18nPage, 'fixtures.i18n-layout': I18nLayout } });
@@ -94,5 +96,6 @@ it('renders real compiled translations and remounts page plus layout when switch
     expect(document.documentElement.lang).toBe('vi');
     expect(httpHeader).toHaveBeenLastCalledWith('Accept-Language', 'vi');
     expect(apiHeader).toHaveBeenLastCalledWith('Accept-Language', 'vi');
+    expect(auth.locale).toBe('vi');
     expect(fetch).not.toHaveBeenCalled();
 });

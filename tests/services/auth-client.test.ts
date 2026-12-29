@@ -54,9 +54,11 @@ describe('AuthClient standard session contract', () => {
         expect(auth.user()).toEqual({id: 1, name: 'Lan'});
         expect(login).toHaveBeenCalledTimes(1);
         expect(change.mock.calls[0][0].source).toBe('login');
+        expect(request.mock.calls[0][1]?.headers).not.toHaveProperty('Accept-Language');
+        auth.guard('admin').locale = 'vi'; // one language for every guard
         expect(document.querySelector('meta')?.content).toBe('csrf-login');
         await client.logout();
-        expect(request.mock.calls[1][1]).toMatchObject({method: 'POST', headers: {'X-CSRF-TOKEN': 'csrf-login'}});
+        expect(request.mock.calls[1][1]).toMatchObject({method: 'POST', headers: {'X-CSRF-TOKEN': 'csrf-login', 'Accept-Language': 'vi'}});
         expect(auth.guest()).toBe(true);
         expect(logout).toHaveBeenCalledTimes(1);
         expect(change).toHaveBeenCalledTimes(2);

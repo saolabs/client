@@ -100,6 +100,7 @@ export class AuthClient {
         const timeout = setTimeout(() => controller.abort(), 30000);
         try {
             const headers: Record<string, string> = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+            if (this.auth.locale) headers['Accept-Language'] = this.auth.locale;
             if (action !== 'session') {
                 if (!config.csrfToken) throw new Error('Auth API did not provide a CSRF token.');
                 headers['X-CSRF-TOKEN'] = config.csrfToken;

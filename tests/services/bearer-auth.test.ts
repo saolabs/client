@@ -55,6 +55,15 @@ describe('BearerAuthClient', () => {
         http.destroy();
     });
 
+    it('asks for answers in the language on screen, and names none before there is one', async () => {
+        const refused = () => json({ message: 'no' }, 422);
+        const { auth, calls } = setup([refused(), refused()]);
+        await expect(auth.client.login({ email: 'a', password: 'b' })).rejects.toThrow();
+        auth.locale = 'vi';
+        await expect(auth.client.login({ email: 'a', password: 'b' })).rejects.toThrow();
+        expect(calls.map(call => header(call.init, 'Accept-Language'))).toEqual([undefined, 'vi']);
+    });
+
     it('a failed login leaves no token and no user', async () => {
         const { auth, storage } = setup([json({ message: 'These credentials do not match our records.' }, 422)]);
         await expect(auth.client.login({ email: 'a', password: 'bad' })).rejects.toMatchObject({ status: 422 });

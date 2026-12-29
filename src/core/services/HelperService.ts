@@ -136,6 +136,7 @@ export class HelperService implements HelperInterface {
         if (typeof document !== 'undefined') document.documentElement.lang = locale;
         this.App?.Http?.setHeader?.('Accept-Language', locale);
         this.App?.API?.getHttpService?.()?.setHeader?.('Accept-Language', locale);
+        if (this.App?.Auth) this.App.Auth.locale = locale;
         this.syncHeld();
     }
 

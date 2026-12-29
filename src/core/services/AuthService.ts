@@ -28,6 +28,7 @@ type Context = {
     client?: AuthClient | BearerAuthClient;
     transitions: number;
     lastUnauthorizedCheck: number;
+    locale?: string;
 };
 
 /** Client view of server authentication. login/logout record successful server actions; they make no HTTP requests. */
@@ -52,6 +53,9 @@ export class AuthService {
     get revision(): number { return this.context.revision; }
     get client(): AuthClient | BearerAuthClient { return this.context.client ??= new AuthClient(this); }
     get defaultGuard(): string { return this.context.defaultGuard; }
+    /** The language on screen, set by `App.Helper`: the clients send it, so the server words its answers (a refused sign-in) in it. */
+    get locale(): string | undefined { return this.context.locale; }
+    set locale(locale: string | undefined) { this.context.locale = locale; }
     /** Switch this app to token transport (no cookie, no CSRF); see {@link BearerAuthClient}. */
     useBearer(config: BearerAuthConfig): BearerAuthClient {
         this.context.client?.destroy();

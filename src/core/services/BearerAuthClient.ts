@@ -253,6 +253,7 @@ export class BearerAuthClient {
         const headers: Record<string, string> = { Accept: 'application/json', ...this.cookieHeader() };
         if (withToken && this.token) headers.Authorization = `Bearer ${this.token}`;
         if (body) headers['Content-Type'] = 'application/json';
+        if (this.auth.locale) headers['Accept-Language'] = this.auth.locale;
         const response = await (this.config.fetch ?? fetch)(new URL((endpoints as Record<string, string | undefined>)[action] ?? action, this.origin).href, {
             method, headers, credentials: this.config.refreshCookie ? 'include' : 'omit', redirect: 'error', cache: 'no-store',
             ...(body ? { body: JSON.stringify(body) } : {}),
