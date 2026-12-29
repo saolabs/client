@@ -928,13 +928,20 @@ export class Router {
             if (type === 'pop' && uri === this.currentUri) return;
 
             let match = this.matchRoute(normalizedPath);
+            const views = type === 'initial' ? this.viewManager ?? this.App?.View : null;
+            const served = views?.ssrBootView?.();
+            if (match && served && served !== (match.route.component || match.route.view) && views?.isServerErrorView?.(served)) {
+                // The page exists but not this record of it: the server answered with its error page. Hydrate that one.
+                match = { route: { ...match.route, component: served, view: served }, params: match.params };
+            }
             if (!match) {
                 // Not a page of this context. The first page is whatever the server answered for that URL (its 404, an
-                // error page): hydrate that view. A navigation goes to the server, which knows the other contexts'
-                // pages and answers the rest with its 404 — swallowing the click left the person on the old page.
-                const served = type === 'initial' ? (this.viewManager ?? this.App?.View)?.ssrBootView?.() : null;
-                if (served) {
-                    match = { route: { path: normalizedPath, component: served, view: served, params: {} }, params: {} };
+                // error page): hydrate that view; a dist build has no such answer yet, so its unrouted view asks. A
+                // navigation goes to the server, which knows the other contexts' pages and answers the rest with its
+                // 404 — swallowing the click left the person on the old page.
+                const view = served || views?.unroutedView?.();
+                if (view) {
+                    match = { route: { path: normalizedPath, component: view, view, params: {} }, params: {} };
                 } else {
                     if (type === 'initial' || this.mode !== 'history') console.warn(`[Router] No route matched: ${path}`);
                     else if (type === 'pop') window.location.replace(path);
