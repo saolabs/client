@@ -113,6 +113,24 @@ untrusted request input. To read a non-default API guard, use
 See [Core Auth API setup](../../core/docs/AUTH_API.md) for route configuration,
 Google/GitHub credentials and the application-owned social user resolver.
 
+## Third-party sign-in in an app
+
+Google refuses to sign people in inside a web view, so an app opens the page in the person's own browser:
+
+```ts
+if (App.Auth.canOauth) {
+    const done = await App.Auth.oauth('web.auth.google.redirect', 'api.auth.google.ticket', 'myapp', { app: '1' });
+}
+```
+
+- The first route opens in the browser with `query` and a secret `state`. After the sign-in the server redirects to
+  `myapp://…?ticket=…`, with a single-use, short-lived ticket and **without** the `state`.
+- The second route gets `POST { ticket, state, device_name }` and answers like the login endpoint:
+  `{ token, expires_in, refresh_token, auth }`. It must refuse a ticket whose `state` differs from the one that started it.
+- `false`: the person did not come back within ten minutes, or started over. It throws when the server refuses the ticket.
+- `canOauth` is true in a Tauri app with `saola-tauri` 0.2. On the website, link to the sign-in page. SwiftUI and Compose apps
+  have the same `oauth` in their runtime; they keep a cookie session and send only the ticket.
+
 ## Reactive views
 
 Compiler 3.4.0+ also supports `@useAuth` (aliases `@useAuth()`, `@useauth`,

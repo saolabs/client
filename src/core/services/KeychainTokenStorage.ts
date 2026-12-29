@@ -1,6 +1,5 @@
 import { MemoryTokenStorage, type TokenStorage } from './BearerAuthClient.js';
-
-type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+import { tauriInvoke, type Invoke } from './tauri.js';
 
 /**
  * Keeps the login tokens in the operating system's keychain through a Tauri app's `secure_get / secure_set / secure_delete`
@@ -16,8 +15,8 @@ export class KeychainTokenStorage implements TokenStorage {
 
     /** The storage for the Tauri app this page runs in, or null in a plain browser. */
     static detect(key?: string): KeychainTokenStorage | null {
-        const invoke = (globalThis as { __TAURI_INTERNALS__?: { invoke?: Invoke } }).__TAURI_INTERNALS__?.invoke;
-        return typeof invoke === 'function' ? new KeychainTokenStorage(invoke.bind((globalThis as any).__TAURI_INTERNALS__), key) : null;
+        const invoke = tauriInvoke();
+        return invoke && new KeychainTokenStorage(invoke, key);
     }
 
     async get(): Promise<string | null> {

@@ -193,3 +193,51 @@ it('đăng xuất mặc định gọi đúng route thu hồi token', async () =>
     await client.logout().catch(() => {});
     expect(calls).toEqual(['/api/auth/logout']);
 });
+
+describe('App.Auth.oauth in a Tauri app', () => {
+    const back = vi.fn();
+    afterEach(() => { delete (globalThis as any).__TAURI_INTERNALS__; back.mockReset(); });
+    function shell(responses: Array<Response | Error>) {
+        const kit = setup(responses);
+        (globalThis as any).__TAURI_INTERNALS__ = { invoke: back };
+        app().instance('Router', { href: (name: string, query: Record<string, string>) => {
+            if (name === 'web.google') return `https://www.example.test/google?${new URLSearchParams(query)}`;
+            return name === 'api.ticket' ? `${API}/ticket` : 'https://elsewhere.test/ticket';
+        } });
+        return kit;
+    }
+
+    it('trades the ticket, together with the secret of the browser page, for tokens', async () => {
+        const { auth, storage, calls } = shell([json({ token: 'T', refresh_token: 'R', auth: snap({ id: 7, name: 'Ha' }) })]);
+        back.mockResolvedValue('myapp://auth?ticket=abc');
+        expect(auth.canOauth).toBe(true);
+        expect(await auth.oauth('web.google', 'api.ticket', 'myapp', { app: '1' })).toBe(true);
+
+        const [command, args] = back.mock.calls[0];
+        const opened = new URL(args.url);
+        expect([command, args.scheme, opened.origin, opened.searchParams.get('app')]).toEqual(['sign_in', 'myapp', 'https://www.example.test', '1']);
+        const state = opened.searchParams.get('state');
+        expect(state).toMatch(/^[0-9a-f]{64}$/);
+        expect(calls[0].url).toBe(`${API}/ticket`);
+        expect(JSON.parse(calls[0].init.body as string)).toEqual({ ticket: 'abc', state, device_name: 'app' });
+        expect(auth.id()).toBe(7);
+        expect(storage.get()).toContain('"a":"T"');
+    });
+
+    it('changes nothing when the person did not come back or the ticket is refused', async () => {
+        const { auth, calls } = shell([json({ message: 'expired' }, 422)]);
+        back.mockResolvedValueOnce(null);
+        expect(await auth.oauth('web.google', 'api.ticket', 'myapp')).toBe(false);
+        expect(calls).toHaveLength(0);
+        back.mockResolvedValue('myapp://auth?ticket=old');
+        await expect(auth.oauth('web.google', 'api.ticket', 'myapp')).rejects.toThrow('expired');
+        await expect(auth.oauth('web.google', 'web.other', 'myapp')).rejects.toThrow('API origin');
+        expect(auth.guest()).toBe(true);
+    });
+
+    it('is not offered in a browser', async () => {
+        const { auth } = setup([]);
+        expect(auth.canOauth).toBe(false);
+        await expect(auth.oauth('web.google', 'api.ticket', 'myapp')).rejects.toThrow('needs an app');
+    });
+});
