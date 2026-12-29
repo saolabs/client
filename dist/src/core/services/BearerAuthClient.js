@@ -1,4 +1,5 @@
 import { AuthService } from './AuthService.js';
+import { tauriInvoke } from './tauri.js';
 /** Refresh this long before the access token expires, so a request never goes out with a token about to die. */
 const SKEW_MS = 30000;
 /** Stands in for the refresh token when it lives in the cookie: "a refresh is possible", not a secret. */
@@ -55,11 +56,37 @@ export class BearerAuthClient {
         return this.refresh();
     }
     login(credentials) {
+        const body = { ...credentials, device_name: this.config.deviceName ?? 'app' };
+        return this.open(() => this.call('login', 'POST', body, false));
+    }
+    /**
+     * Sign in on a page that must run in the person's own browser (Google refuses web views). `start` opens there with a secret
+     * `state`; the server ends on a link of the app's URL scheme that carries a single-use `ticket`, and `exchange` answers the
+     * ticket together with that `state` with the payload of `login`. Null when the person did not come back.
+     */
+    async oauth(start, exchange, scheme) {
+        const invoke = tauriInvoke();
+        if (!invoke)
+            throw new Error('OAuth needs a Saola app shell; in a browser, link to the sign-in page.');
+        if (!this.owns(new URL(exchange, this.origin)))
+            throw new TypeError('The ticket goes to the API origin only.');
+        const state = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
+        const url = new URL(start);
+        url.searchParams.set('state', state);
+        const link = await invoke('sign_in', { url: url.href, scheme });
+        if (typeof link !== 'string')
+            return null;
+        const ticket = new URL(link).searchParams.get('ticket');
+        if (!ticket)
+            throw new Error('The sign-in returned no ticket.');
+        return this.open(() => this.call(exchange, 'POST', { ticket, state, device_name: this.config.deviceName ?? 'app' }, false));
+    }
+    /** Take the tokens and the user a successful sign-in answers with. */
+    open(signIn) {
         return this.enqueue(async () => {
             const done = this.auth.beginClientTransition();
             try {
-                const body = { ...credentials, device_name: this.config.deviceName ?? 'app' };
-                const payload = await this.call('login', 'POST', body, false);
+                const payload = await signIn();
                 if (this.config.refreshCookie)
                     payload.refresh_token = IN_COOKIE;
                 if (typeof payload?.token !== 'string' || !payload.token)
@@ -209,6 +236,7 @@ export class BearerAuthClient {
         this.queue = next.catch(() => { });
         return next;
     }
+    /** `action`: one of the configured endpoints, or an address on the API origin. */
     async call(action, method, body, withToken) {
         const endpoints = this.config.endpoints ?? DEFAULT_ENDPOINTS;
         const headers = { Accept: 'application/json', ...this.cookieHeader() };
@@ -216,7 +244,7 @@ export class BearerAuthClient {
             headers.Authorization = `Bearer ${this.token}`;
         if (body)
             headers['Content-Type'] = 'application/json';
-        const response = await (this.config.fetch ?? fetch)(new URL(endpoints[action], this.origin).href, {
+        const response = await (this.config.fetch ?? fetch)(new URL(endpoints[action] ?? action, this.origin).href, {
             method, headers, credentials: this.config.refreshCookie ? 'include' : 'omit', redirect: 'error', cache: 'no-store',
             ...(body ? { body: JSON.stringify(body) } : {}),
         });

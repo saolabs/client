@@ -289,7 +289,9 @@ export class NativeService {
             link.href = String(address);
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
+            document.body.append(link); // vỏ Tauri (saola-tauri) bắt cú bấm nổi lên tới window để mở trình duyệt
             link.click();
+            link.remove();
         });
     }
     pickContact() {

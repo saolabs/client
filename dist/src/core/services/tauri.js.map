@@ -1,0 +1,1 @@
+{"version":3,"file":"tauri.js","sourceRoot":"","sources":["../../../../src/core/services/tauri.ts"],"names":[],"mappings":"AAEA,mFAAmF;AACnF,MAAM,UAAU,WAAW;IACvB,MAAM,KAAK,GAAI,UAA4D,CAAC,mBAAmB,CAAC;IAChG,OAAO,OAAO,KAAK,EAAE,MAAM,KAAK,UAAU,CAAC,CAAC,CAAC,KAAK,CAAC,MAAM,CAAC,IAAI,CAAC,KAAK,CAAC,CAAC,CAAC,CAAC,IAAI,CAAC;AACjF,CAAC"}

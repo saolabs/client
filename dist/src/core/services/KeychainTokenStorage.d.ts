@@ -1,5 +1,5 @@
 import { type TokenStorage } from './BearerAuthClient.js';
-type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+import { type Invoke } from './tauri.js';
 /**
  * Keeps the login tokens in the operating system's keychain through a Tauri app's `secure_get / secure_set / secure_delete`
  * commands, so the session survives restarting the app and never sits in script-readable storage (localStorage, cookies).
@@ -19,5 +19,4 @@ export declare class KeychainTokenStorage implements TokenStorage {
     clear(): Promise<void>;
     private degrade;
 }
-export {};
 //# sourceMappingURL=KeychainTokenStorage.d.ts.map

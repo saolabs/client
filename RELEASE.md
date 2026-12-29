@@ -1,4 +1,4 @@
-# Unreleased
+# Saola Client v1.20.0
 
 - **`App.Auth.oauth(start, exchange, scheme, query)`** in Tauri apps, the call the native apps already have: the sign-in page opens in the person's own browser (Google refuses web views) and comes back through the app's URL scheme. The page gets a secret `state`; the exchange sends it with the ticket, so the server can refuse a ticket the app did not start. `App.Auth.canOauth` tells whether it works here; on the website keep a plain link. Needs `saola-tauri` 0.2.
 - **Fix:** `App.Native.openUrl` opens the browser in a Tauri app (`saola-tauri` 0.2).

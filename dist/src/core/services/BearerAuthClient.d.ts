@@ -63,6 +63,14 @@ export declare class BearerAuthClient {
     /** Load the stored token and ask the server who it belongs to; an expired token is discarded. */
     restore(): Promise<AuthSnapshot>;
     login(credentials: Record<string, string | boolean>): Promise<AuthSnapshot>;
+    /**
+     * Sign in on a page that must run in the person's own browser (Google refuses web views). `start` opens there with a secret
+     * `state`; the server ends on a link of the app's URL scheme that carries a single-use `ticket`, and `exchange` answers the
+     * ticket together with that `state` with the payload of `login`. Null when the person did not come back.
+     */
+    oauth(start: string, exchange: string, scheme: string): Promise<AuthSnapshot | null>;
+    /** Take the tokens and the user a successful sign-in answers with. */
+    private open;
     logout(): Promise<AuthSnapshot>;
     refresh(): Promise<AuthSnapshot>;
     /** True when the access token is missing or about to expire and a refresh token can replace it. */
@@ -77,6 +85,7 @@ export declare class BearerAuthClient {
     destroy(): void;
     private forget;
     private enqueue;
+    /** `action`: one of the configured endpoints, or an address on the API origin. */
     private call;
 }
 //# sourceMappingURL=BearerAuthClient.d.ts.map

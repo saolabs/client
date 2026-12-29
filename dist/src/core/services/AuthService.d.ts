@@ -44,6 +44,14 @@ export declare class AuthService {
     get defaultGuard(): string;
     /** Switch this app to token transport (no cookie, no CSRF); see {@link BearerAuthClient}. */
     useBearer(config: BearerAuthConfig): BearerAuthClient;
+    /** Whether {@link oauth} works here: a Tauri app signed in with tokens. On the website a plain link to the sign-in page does it. */
+    get canOauth(): boolean;
+    /**
+     * Sign in through a third party (Google…) in the person's own browser, the same call as in the native apps: the browser opens
+     * the route `start` with `query`, the server sends it back to `scheme://…?ticket=…`, and the route `exchange` turns the ticket
+     * into a sign-in. `false` when the person did not come back; throws when the server refuses the ticket.
+     */
+    oauth(start: string, exchange: string, scheme: string, query?: Record<string, string>): Promise<boolean>;
     /** The bearer token a request to `url` must carry, if any. Never set for cookie sessions. */
     bearerFor(url: URL): string | null;
     /**
