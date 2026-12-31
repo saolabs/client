@@ -98,6 +98,11 @@ export class HttpService {
                 headers: { ...this.defaultHeaders, ...options.headers },
                 signal: controller.signal,
             };
+            // Gửi dữ liệu thì cần câu trả lời JSON. Không nói ra, máy chủ báo lỗi kiểm tra bằng chuyển hướng, `fetch` đi theo và lời
+            // gọi thành "thành công". GET giữ nguyên: tải trang cần đăng nhập đang dựa vào chuyển hướng đó.
+            if (!['GET', 'HEAD'].includes(config.method) && !Object.keys(config.headers).some(name => name.toLowerCase() === 'accept')) {
+                config.headers.Accept = 'application/json';
+            }
             if (typeof window !== 'undefined') {
                 const revision = window.APP_CONFIGS?.view?.revision;
                 const headers = config.headers;

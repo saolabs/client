@@ -32,6 +32,8 @@ export interface HttpServiceInterface {
     delete<T = any>(url: string, options?: HttpRequestConfig): Promise<HttpResponse<T>>;
     /** Gửi tệp trong kho của app (`name` mà `App.Native.pickFile` trả về) kèm các trường chữ. */
     upload<T = any>(url: string, field: string, name: string, fields?: Record<string, unknown>, options?: HttpRequestConfig): Promise<HttpResponse<T>>;
+    /** Nghe SSE: mỗi dòng `data:` là một JSON đưa cho `show`. Gửi Bearer hay cookie tuỳ phiên, tự nối lại. Trả về hàm dừng. */
+    listen<T = any>(url: string, show: (data: T) => void): () => void;
     /** Cancel all pending requests */
     cancelAll(): void;
     /** Cancel a specific pending request */

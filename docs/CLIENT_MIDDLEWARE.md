@@ -30,7 +30,7 @@ stop boot instead of silently omitting a policy.
 
 ## Separate provider for larger projects
 
-Create `resources/saola/_app/MiddlewareProvider.ts` (application-owned):
+Create `resources/saola/_common/MiddlewareProvider.ts` (application-owned):
 
 ```ts
 import {
@@ -73,14 +73,14 @@ Import the provider into the existing bundle bootstrap:
 
 ```ts
 import {defineBundle} from '@saolabs/client';
-import middleware from '@app/MiddlewareProvider';
+import middleware from '@common/MiddlewareProvider';
 
 export default defineBundle({
     middleware,
 });
 ```
 
-`@app` above is the project's alias for `resources/saola/_app`; a normal
+`@common` above is the alias for `resources/saola/_common`, the code shared by every context (`@saolabs/builder` 2.1; older projects have `_app`); a normal
 relative import works too. Add the `middleware` field to the existing bundle;
 keep its other fields and boot hook. Advanced/manual registration through
 `App.Router.useMiddleware(middleware)` still works and returns an unregister
