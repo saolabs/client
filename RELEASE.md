@@ -1,3 +1,9 @@
+# Saola Client v1.22.0
+
+- **Fix:** `App.Http.post/put/patch/delete` ask for JSON (`Accept: application/json`) unless the caller sets `Accept`. Without it a route outside the `api` context answered a validation error with a redirect, `fetch` followed it, and the call looked successful. `get` is unchanged: a page that needs sign-in still follows the server's redirect.
+- `App.Http.listen` (server-sent events, cookie or bearer) is declared in `HttpServiceInterface`, so `saola check` accepts it.
+- Docs: code shared by every context is `resources/saola/_common`, imported as `@common/…` (`@saolabs/builder` 2.1).
+
 # Saola Client v1.21.0
 
 - **`import { href, go, text, trans } from '@saolabs/client'`** for `.ts` files: the same calls as `App.Router.href`, `App.Router.go`, `App.Helper.text` and `App.Helper.trans`. Each call reads the running application, so a module may import them before boot. In a `.sao` view of a Rust project they need no import (`saola-compiler` 0.0.22). On iOS, macOS and Android the import needs `saola-native` 0.4.14.
