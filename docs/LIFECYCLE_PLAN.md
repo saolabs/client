@@ -32,12 +32,13 @@ nhưng không tạo thêm public state. Mọi transition phải idempotent: gọ
 
 ### CSR lần đầu
 
-1. `mounting`
-2. Gắn/nhận DOM và acquire asset
-3. `mounted`
-4. `starting`
-5. Start element tree và child component
-6. `started`, sau đó `onMounted` (legacy)
+1. Commit state mặc định, nên giá trị gán trong `mounted` còn nguyên
+2. `mounting`
+3. Gắn/nhận DOM và acquire asset
+4. `mounted`
+5. `starting`
+6. Start element tree và child component
+7. `started`, sau đó `onMounted` (legacy)
 
 ### Hydration
 

@@ -5,8 +5,8 @@
  *   1. Load view modules (dynamic import hoặc registry)
  *   2. Invoke factory → get View instance
  *   3. Resolve layout chain (if hasSuperView)
- *   4. Mount vào container
- *   5. commitData cho all views in chain
+ *   4. commitData cho all views in chain (trước mount: `mounted()` gán state thì giá trị còn nguyên)
+ *   5. Mount vào container
  *   6. Start all views (activate reactivity)
  *   7. Track active views for cleanup
  *
@@ -1103,7 +1103,7 @@ export class ViewManager implements ViewManagerInterface {
      *   sweep TTL → duplicate guard → pause+cache trang cũ (standalone LẪN
      *   page thuộc layout) → thử restore từ PageCache (theo view name + URI,
      *   trong TTL, mọi navigation type) → mount mới
-     *   (render → mount DOM → commitData → start).
+     *   (render → commitData → mount DOM → start).
      *
      * Lifecycle khi RỜI trang (deactivatePage):
      *   - page cacheable  → pause (pausing/paused) + detach DOM → PageCache
@@ -1296,8 +1296,8 @@ export class ViewManager implements ViewManagerInterface {
                 this.currentLayoutChain = [];
                 this.currentLayoutPath = null;
             }
-            pageCtrl.mount(this.rootElement!);
             commitView(pageCtrl);
+            pageCtrl.mount(this.rootElement!);
             activateView(pageCtrl);
             this.sectionManager.mountViewSections(pageCtrl.viewId);
             this.sectionManager.startAll();
@@ -1323,26 +1323,21 @@ export class ViewManager implements ViewManagerInterface {
             this.destroyLayoutView(liveChain[i]);
         }
 
-        const newLayouts: ViewInterface[] = [];
-        let start = common;
-        if (common === 0) {
-            layoutChain[0].__ctrl__.mount(this.rootElement!);
-            newLayouts.push(layoutChain[0]);
-            start = 1;
-        }
-        for (let i = start; i < layoutChain.length; i++) {
-            const layout = layoutChain[i];
+        // State có giá trị TRƯỚC khi gắn (như đường hydrate): commit sau thì đè lên state mà `mounted()` vừa gán.
+        const newLayouts = layoutChain.slice(common);
+        for (const layout of newLayouts) commitView(layout.__ctrl__);
+        commitView(pageCtrl);
+
+        if (common === 0) layoutChain[0].__ctrl__.mount(this.rootElement!);
+        for (const layout of layoutChain.slice(Math.max(common, 1))) {
             this.blockManager.mountViewBlocks(layout.__ctrl__.viewId);
             this.sectionManager.mountViewSections(layout.__ctrl__.viewId);
             layout.__ctrl__.mount();
-            newLayouts.push(layout);
         }
 
         this.blockManager.mountViewBlocks(pageCtrl.viewId);
         this.mountSectionsAcrossChain(pageCtrl.viewId, layoutChain);
         pageCtrl.mount();
-        for (const layout of newLayouts) commitView(layout.__ctrl__);
-        commitView(pageCtrl);
 
         for (const layout of newLayouts) activateView(layout.__ctrl__);
         this.blockManager.startAll();

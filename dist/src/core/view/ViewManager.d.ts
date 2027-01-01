@@ -5,8 +5,8 @@
  *   1. Load view modules (dynamic import hoặc registry)
  *   2. Invoke factory → get View instance
  *   3. Resolve layout chain (if hasSuperView)
- *   4. Mount vào container
- *   5. commitData cho all views in chain
+ *   4. commitData cho all views in chain (trước mount: `mounted()` gán state thì giá trị còn nguyên)
+ *   5. Mount vào container
  *   6. Start all views (activate reactivity)
  *   7. Track active views for cleanup
  *
@@ -308,7 +308,7 @@ export declare class ViewManager implements ViewManagerInterface {
      *   sweep TTL → duplicate guard → pause+cache trang cũ (standalone LẪN
      *   page thuộc layout) → thử restore từ PageCache (theo view name + URI,
      *   trong TTL, mọi navigation type) → mount mới
-     *   (render → mount DOM → commitData → start).
+     *   (render → commitData → mount DOM → start).
      *
      * Lifecycle khi RỜI trang (deactivatePage):
      *   - page cacheable  → pause (pausing/paused) + detach DOM → PageCache

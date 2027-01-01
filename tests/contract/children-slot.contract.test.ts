@@ -210,10 +210,70 @@ function makeTogglePageFactory(onMaterialize: () => void) {
     };
 }
 
+/** Con không có thẻ gốc: `@children` nằm ngay ở gốc view. */
+function makeBareFactory() {
+    return (__data__: Record<string, any> = {}) => {
+        const view = new View('components.bare', 'view');
+        let { __ONE_CHILDREN_CONTENT__ = '' } = __data__;
+        view.__ctrl__.setup({
+            superView: null,
+            data: __data__,
+            commitConstructorData() {},
+            updateVariableData(this: any, data: Record<string, any>) {
+                if ('__ONE_CHILDREN_CONTENT__' in data) __ONE_CHILDREN_CONTENT__ = data.__ONE_CHILDREN_CONTENT__;
+            },
+            prerender() { return null; },
+            render(this: any) {
+                return this.wrapper((p: any) => [this.text('['), ...this.__children(__ONE_CHILDREN_CONTENT__, p), this.text(']')]);
+            },
+        } as any);
+        return view;
+    };
+}
+
+/** `<div #foreach="rows as row" #key="row.id"><Card title="{{ row.id }}"><b>{{ row.label }}</b></Card></div>` */
+function makeRowsPageFactory(child: string) {
+    return () => {
+        const view = new View('web.rows', 'view');
+        const ctrl = view.__ctrl__;
+        const manager: any = ctrl.states.__;
+        let rows: any[] = [{ id: 1, label: 'một' }, { id: 2, label: 'hai' }];
+        const set$rows = manager.register('rows');
+        manager.setters.rows = (v: any) => { rows = v; set$rows(v); };
+        ctrl.setup({
+            superView: null,
+            data: {},
+            commitConstructorData() {},
+            updateVariableData() {},
+            prerender() { return null; },
+            render(this: any) {
+                return this.wrapper((p: any) => [
+                    this.html('rows-root', 'main', p, {}, (p2: any) => [
+                        this.reactive('rows-loop', 'foreach', null, p2, ['rows'], (_r: any, pe: any) =>
+                            this.__foreach(rows, (row: any) => [
+                                this.html(`row-${row.id}`, 'div', pe, {}, (p3: any) => [
+                                    this.include(`inc-${row.id}`, child, p3, [], () => ({
+                                        title: String(row.id),
+                                        __ONE_CHILDREN_CONTENT__: (slot: any) => [
+                                            this.html(`b-${row.id}`, 'b', slot, {}, (p4: any) => [
+                                                this.output(`o-${row.id}`, p4, true, [], () => row.label),
+                                            ]),
+                                        ],
+                                    })),
+                                ]),
+                            ], (row: any) => row.id, true, 'rows-loop', 0)),
+                    ]),
+                ]);
+            },
+        } as any);
+        return view;
+    };
+}
+
 let container: HTMLElement;
 let vm: ViewManager;
 
-function createManager() {
+function createManager(extra: Record<string, any> = {}) {
     container = document.createElement('div');
     document.body.appendChild(container);
     vm = new ViewManager(app() as any);
@@ -224,6 +284,7 @@ function createManager() {
         registry: {
             'web.page': makePageFactory(),
             'components.card': makeCardFactory(),
+            ...extra,
         },
     });
 }
@@ -279,6 +340,29 @@ describe('@children — slot content từ parent include', () => {
         await frame();
 
         expect(container.querySelector('.card-body p.inner')!.textContent).toBe('updated!');
+    });
+
+    it.each(['components.card', 'components.bare'])('dòng @foreach giữ khoá mà dữ liệu đổi → chữ trong khe của %s đổi theo, thẻ giữ nguyên', async (child) => {
+        createManager({ 'web.rows': makeRowsPageFactory(child), 'components.bare': makeBareFactory() });
+        await vm.mountView('web.rows', {}, route('/rows'));
+        const texts = () => Array.from(container.querySelectorAll('main b')).map(b => b.textContent);
+        expect(texts()).toEqual(['một', 'hai']);
+        const first = container.querySelector('main b');
+        const html = container.querySelector('main')!.innerHTML;
+
+        const ctrl = vm.getCurrentView()!.__ctrl__;
+        ctrl.states.__.setters.rows([{ id: 1, label: 'MỘT' }, { id: 2, label: 'hai' }]);
+        await frame();
+        expect(texts()).toEqual(['MỘT', 'hai']);
+        expect(container.querySelector('main b')).toBe(first);
+        expect(container.querySelector('main')!.innerHTML).toBe(html.replace('một', 'MỘT'));
+
+        // đổi trong lúc trang nằm trong bộ nhớ đệm: quay lại là thấy dữ liệu mới
+        ctrl.pause();
+        ctrl.states.__.setters.rows([{ id: 2, label: 'HAI' }, { id: 1, label: 'Một' }]);
+        ctrl.resume();
+        await frame();
+        expect(texts()).toEqual(['HAI', 'Một']);
     });
 
     it('string content (SSR data) → render text tĩnh', async () => {

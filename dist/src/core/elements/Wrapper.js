@@ -1,6 +1,7 @@
 import { InitModes } from "../contracts/common.js";
 import { app } from "../helpers/app.js";
 import { mountElementList } from "../helpers/view.js";
+import { reconcileChildren, removeUnmanagedNodes, reuseStaticText } from "./reconcileChildren.js";
 import { TextElement } from "./TextElement.js";
 /**
  * Wrapper — renders multiple root nodes into a parent without a wrapping tag.
@@ -74,6 +75,18 @@ export class Wrapper {
             return child;
         });
         return this.children;
+    }
+    /** Chạy lại factory khi vùng giữa cặp marker đã nằm trong DOM. */
+    refresh(started) {
+        const parent = this.closeTag.parentNode;
+        if (!parent)
+            return;
+        const previous = this.children;
+        const next = reuseStaticText(previous, this.render());
+        reconcileChildren(parent, previous, next, this.closeTag);
+        removeUnmanagedNodes(parent, this.openTag.nextSibling, this.closeTag, next);
+        if (started)
+            this.start();
     }
     appendTo(parent) {
         this.parent = parent;

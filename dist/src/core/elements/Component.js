@@ -101,7 +101,7 @@ export class Component {
      *   1. Đặt component markers (idempotent — caller có thể đã đặt đúng vị trí)
      *   2. Resolve child view từ registry (App.View)
      *   3. Render child wrapper GIỮA markers, liên kết parent ↔ child
-     *   4. commitData cho child (start sẽ do lifecycle cascade gọi)
+     *   4. mount child (state đã commit trước khi dựng; start sẽ do lifecycle cascade gọi)
      *
      * Hydrate mode (markers claim được từ SSR): child view được tạo với đúng
      * viewId server đã dùng (discover từ marker view bên trong) → toàn bộ cây
@@ -257,6 +257,7 @@ export class Component {
                 const ctrl = this.viewRef.__ctrl__;
                 ctrl.updateData(this.dataFactory(this.parent));
                 ctrl.states.__.flushNow();
+                ctrl.refreshSlots();
             }
             return;
         }
@@ -264,6 +265,8 @@ export class Component {
         if (!childView)
             return;
         const childCtrl = childView.__ctrl__;
+        // State có giá trị TRƯỚC khi dựng (như hydrateChild): commit sau thì đè lên state mà `mounted()` vừa gán.
+        commitView(childCtrl, true);
         // Render child tree giữa markers
         const wrapper = childCtrl.render();
         if (wrapper && typeof wrapper === 'object' && 'openTag' in wrapper) {
@@ -276,9 +279,7 @@ export class Component {
             mountChildrenBeforeAnchor(wrapper.closeTag, wrapper.render(), this.parent);
         }
         // mount(): nội dung child đã nằm giữa markers → fire mounting/mounted + acquire asset
-        childCtrl.mount();
-        commitView(childCtrl);
-        this.markChildMounted(childCtrl);
+        this.finishChildMount(childCtrl);
     }
     /** Resolve one child instance and establish ownership before either DOM strategy. */
     resolveChildView() {
@@ -302,12 +303,8 @@ export class Component {
         childCtrl.setParentElement(this.parent);
         return childView;
     }
-    /** Hydration mounts after commit/claim; CSR commits immediately after mount. */
     finishChildMount(childCtrl) {
         childCtrl.mount();
-        this.markChildMounted(childCtrl);
-    }
-    markChildMounted(childCtrl) {
         this._childMounted = true;
         if (this._isStarted)
             activateView(childCtrl);

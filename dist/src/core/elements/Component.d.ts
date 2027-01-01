@@ -81,7 +81,7 @@ export declare class Component implements ComponentInterface {
      *   1. Đặt component markers (idempotent — caller có thể đã đặt đúng vị trí)
      *   2. Resolve child view từ registry (App.View)
      *   3. Render child wrapper GIỮA markers, liên kết parent ↔ child
-     *   4. commitData cho child (start sẽ do lifecycle cascade gọi)
+     *   4. mount child (state đã commit trước khi dựng; start sẽ do lifecycle cascade gọi)
      *
      * Hydrate mode (markers claim được từ SSR): child view được tạo với đúng
      * viewId server đã dùng (discover từ marker view bên trong) → toàn bộ cây
@@ -113,9 +113,7 @@ export declare class Component implements ComponentInterface {
     private mountChild;
     /** Resolve one child instance and establish ownership before either DOM strategy. */
     private resolveChildView;
-    /** Hydration mounts after commit/claim; CSR commits immediately after mount. */
     private finishChildMount;
-    private markChildMounted;
     /** Gỡ child (when=false hoặc destroy) */
     private unmountChild;
     /**

@@ -144,7 +144,7 @@ export class Component implements ComponentInterface {
      *   1. Đặt component markers (idempotent — caller có thể đã đặt đúng vị trí)
      *   2. Resolve child view từ registry (App.View)
      *   3. Render child wrapper GIỮA markers, liên kết parent ↔ child
-     *   4. commitData cho child (start sẽ do lifecycle cascade gọi)
+     *   4. mount child (state đã commit trước khi dựng; start sẽ do lifecycle cascade gọi)
      *
      * Hydrate mode (markers claim được từ SSR): child view được tạo với đúng
      * viewId server đã dùng (discover từ marker view bên trong) → toàn bộ cây
@@ -309,12 +309,16 @@ export class Component implements ComponentInterface {
                 const ctrl = this.viewRef.__ctrl__;
                 ctrl.updateData(this.dataFactory(this.parent));
                 ctrl.states.__.flushNow();
+                ctrl.refreshSlots();
             }
             return;
         }
         const childView = this.resolveChildView();
         if (!childView) return;
         const childCtrl = childView.__ctrl__;
+
+        // State có giá trị TRƯỚC khi dựng (như hydrateChild): commit sau thì đè lên state mà `mounted()` vừa gán.
+        commitView(childCtrl, true);
 
         // Render child tree giữa markers
         const wrapper = childCtrl.render();
@@ -329,9 +333,7 @@ export class Component implements ComponentInterface {
         }
 
         // mount(): nội dung child đã nằm giữa markers → fire mounting/mounted + acquire asset
-        childCtrl.mount();
-        commitView(childCtrl);
-        this.markChildMounted(childCtrl);
+        this.finishChildMount(childCtrl);
     }
 
     /** Resolve one child instance and establish ownership before either DOM strategy. */
@@ -359,13 +361,8 @@ export class Component implements ComponentInterface {
         return childView;
     }
 
-    /** Hydration mounts after commit/claim; CSR commits immediately after mount. */
     private finishChildMount(childCtrl: ViewControllerInterface): void {
         childCtrl.mount();
-        this.markChildMounted(childCtrl);
-    }
-
-    private markChildMounted(childCtrl: ViewControllerInterface): void {
         this._childMounted = true;
         if (this._isStarted) activateView(childCtrl);
     }

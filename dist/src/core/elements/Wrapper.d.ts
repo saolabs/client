@@ -39,6 +39,8 @@ export declare class Wrapper implements WrapperInterface {
     init(): void;
     setParentElement(parent: HtmlInterface | null): void;
     render(): SaoElementChildren;
+    /** Chạy lại factory khi vùng giữa cặp marker đã nằm trong DOM. */
+    refresh(started: boolean): void;
     appendTo(parent: HtmlInterface): void;
     mountTo(parent: HtmlInterface): void;
     setChildrenFactory(factory: SaoChildrenFactory): void;

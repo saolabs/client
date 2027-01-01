@@ -91,6 +91,8 @@ export interface ViewControllerInterface {
     pushBlockAndSections(): void;
     /** Materialize the lazy parent-owned slot only when ChildrenNode is rendered. */
     __children(content: SaoChildrenSlotContent, parentElement: HtmlInterface | null): SaoChildrenFactoryOutput;
+    /** Dựng lại phần khe sau khi cha chạy lại chỗ đặt component (updateData đã nhận closure mới). */
+    refreshSlots(): void;
     /** Loop directives */
     __foreach<T>(list: T[] | Record<string, T>, callback: (item: T, key: string, index: number, loop: any, identity: number) => any, keyFn?: (item: T, index: number) => any, reconcile?: boolean, scopeId?: string): any[];
     __for(loopType?: string, start?: number, end?: number, execute?: (loop: any) => any): any;

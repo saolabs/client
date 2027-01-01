@@ -64,11 +64,11 @@ function buildHarness(view, container) {
         initMode: 'hydrate',
         childrenFactory: () => [],
     });
-    // Luồng chuẩn như ViewManager case standalone: render → mount → commitData → start
+    // Luồng chuẩn như ViewManager case standalone: render → commitData → mount → start
     const wrapper = ctrl.render();
     if (wrapper && typeof wrapper.mountTo === 'function') {
-        ctrl.mount(rootHtml);
         ctrl.commitData();
+        ctrl.mount(rootHtml);
         ctrl.start();
     }
     return {

@@ -103,7 +103,7 @@
 - **File**: `src/one/view/ViewController.ts`
 
 ### 2.4 `ViewController.commitData()`
-- **Gọi từ**: ViewManager sau render + mount
+- **Gọi từ**: ViewManager sau render, trước mount
 - **Mô tả**: Gọi `config.commitConstructorData()` 1 lần. Idempotent.
 - **Trạng thái**: ✅ Đã có (Phase 2)
 - **File**: `src/one/view/ViewController.ts`

@@ -723,6 +723,7 @@ export class ViewController implements ViewControllerInterface {
         if (buffered) {
             this.updateData(buffered);
         }
+        if (this.slotsStale) this.refreshSlots();
 
         // Resume outside-in: parent state is live before child subscriptions flush.
         const pausedChildren = this._pausedChildren;
@@ -1635,6 +1636,31 @@ export class ViewController implements ViewControllerInterface {
         return this.loopContext;
     }
 
+    /** Thẻ đang chứa `@children`/`@slot` của view này; `null` = khe nằm ngay ở gốc view. */
+    private slotHosts = new Set<HtmlInterface | null>();
+    private slotsStale = false;
+
+    /**
+     * Cha vừa chạy lại chỗ đặt component này (dòng `@foreach` giữ khoá, nhánh `@if`): nội dung khe là closure mới, mang
+     * biến của lượt đó, nên thẻ chứa khe phải dựng lại. Phần phụ thuộc state của cha thì tự theo dõi, không qua đây.
+     */
+    refreshSlots(): void {
+        if (this._isDestroyed || this.slotHosts.size === 0) return;
+        this.slotsStale = this._lifecycleState === 'paused'; // data mới đang nằm trong bộ đệm: để resume() làm
+        if (this.slotsStale) return;
+        if (this.slotHosts.has(null)) {
+            this.mainElement?.refresh(this._isStarted); // dựng lại từ gốc, các khe bên trong theo cùng
+            return;
+        }
+        const done: Node[] = [];
+        for (const host of [...this.slotHosts] as HtmlInterface[]) {
+            // thẻ ngoài dựng lại thì đã dựng cả thẻ trong
+            if ((host as any).__destroyed__ || done.some((outer) => outer.contains(host.element))) continue;
+            host.render();
+            done.push(host.element);
+        }
+    }
+
     /**
      * @foreach directive — iterate over array or object.
      * Returns array of children (not HTML string like the old system).
@@ -1671,6 +1697,8 @@ export class ViewController implements ViewControllerInterface {
      */
     __children(content: SaoChildrenSlotContent, parentElement: HtmlInterface | null): SaoChildrenFactoryOutput {
         if (typeof content === 'function') {
+            for (const host of this.slotHosts) if ((host as any)?.__destroyed__) this.slotHosts.delete(host);
+            this.slotHosts.add(parentElement === this.parentElement ? null : parentElement);
             const out = content(parentElement);
             if (out === null || out === undefined) return [];
             return Array.isArray(out) ? out : [out];

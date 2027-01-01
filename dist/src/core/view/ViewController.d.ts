@@ -456,6 +456,14 @@ export declare class ViewController implements ViewControllerInterface {
     __setLoopContext(length: number): LoopContext;
     /** Pop the current LoopContext, restore parent */
     __resetLoopContext(): LoopContext | null;
+    /** Thẻ đang chứa `@children`/`@slot` của view này; `null` = khe nằm ngay ở gốc view. */
+    private slotHosts;
+    private slotsStale;
+    /**
+     * Cha vừa chạy lại chỗ đặt component này (dòng `@foreach` giữ khoá, nhánh `@if`): nội dung khe là closure mới, mang
+     * biến của lượt đó, nên thẻ chứa khe phải dựng lại. Phần phụ thuộc state của cha thì tự theo dõi, không qua đây.
+     */
+    refreshSlots(): void;
     /**
      * @foreach directive — iterate over array or object.
      * Returns array of children (not HTML string like the old system).

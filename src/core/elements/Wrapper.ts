@@ -7,6 +7,7 @@ import { mountElementList } from "../helpers/view.js";
 import { MarkerRegistryService } from "../services/index.js";
 import type { SaoObjectType } from "../types/utils.js";
 import { Html } from "./Html.js";
+import { reconcileChildren, removeUnmanagedNodes, reuseStaticText } from "./reconcileChildren.js";
 import { TextElement } from "./TextElement.js";
 
 /**
@@ -105,6 +106,16 @@ export class Wrapper implements WrapperInterface {
                 return child;
             });
         return this.children;
+    }
+    /** Chạy lại factory khi vùng giữa cặp marker đã nằm trong DOM. */
+    refresh(started: boolean): void {
+        const parent = this.closeTag.parentNode;
+        if (!parent) return;
+        const previous = this.children;
+        const next = reuseStaticText(previous, this.render());
+        reconcileChildren(parent, previous, next, this.closeTag);
+        removeUnmanagedNodes(parent, this.openTag.nextSibling, this.closeTag, next);
+        if (started) this.start();
     }
     appendTo(parent: HtmlInterface): void {
         this.parent = parent;
