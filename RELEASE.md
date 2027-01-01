@@ -1,3 +1,8 @@
+# Saola Client v1.22.1
+
+- **Fix:** state set in `mounted()` is kept when the client builds the view. The `@state` defaults were committed after `mounted()`, so a page reached by navigation, its layout and its components lost what the hook had just set, while a page drawn by the server kept it. Setting it again in `started()` is no longer needed. `mount()` of `@saolabs/client/testing` follows the same order.
+- **Fix:** what a view writes inside a component tag (`@children`, `@slot`) follows new data in a `@foreach` row that keeps its key. Such a row went on showing the text of its first render.
+
 # Saola Client v1.22.0
 
 - **Fix:** `App.Http.post/put/patch/delete` ask for JSON (`Accept: application/json`) unless the caller sets `Accept`. Without it a route outside the `api` context answered a validation error with a redirect, `fetch` followed it, and the call looked successful. `get` is unchanged: a page that needs sign-in still follows the server's redirect.
