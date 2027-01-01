@@ -1,3 +1,9 @@
+# Saola Client v1.23.0
+
+- **`App.Storage` keeps its values after a reload.** On the web it was the in-memory store of `App.Store`; it now writes to `localStorage`, as it already lasts on iOS and Android. TTL is in seconds, and tabs of the same site see each other's writes. When the browser blocks site data or the disk is full, values stay in memory for the page and `set()` returns `false`. What you put in `App.Storage` is no longer readable through `App.Store`. Never store tokens in it.
+- **`App.Logger` exists on the web** (it was `undefined`, although its type was declared). A project may register its own through `config.services`.
+- Types: `App.Event` (declared as `App.Events` by mistake), and `back()`, `forward()`, `current()`, `addNavigationGuard()` of `App.Router`.
+
 # Saola Client v1.22.1
 
 - **Fix:** state set in `mounted()` is kept when the client builds the view. The `@state` defaults were committed after `mounted()`, so a page reached by navigation, its layout and its components lost what the hook had just set, while a page drawn by the server kept it. Setting it again in `started()` is no longer needed. `mount()` of `@saolabs/client/testing` follows the same order.
