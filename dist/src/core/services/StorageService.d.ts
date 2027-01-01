@@ -6,9 +6,9 @@
  *   - Event system: on('set', fn), on('set:key', fn), on('remove', fn)
  *   - Backup/restore, import/export (JSON)
  *   - Auto-cleans expired items on access
+ *   - Without localStorage (blocked by the browser, Node) values live in memory for this page
  *
- * Register via DI:
- *   app.singleton('storage', () => new StorageService('myapp'));
+ * `App.Storage` is `StorageService.instance()`.
  */
 export type StorageEventCallback = (data?: any) => void;
 export declare class StorageService {
@@ -20,10 +20,13 @@ export declare class StorageService {
     private data;
     private listeners;
     private supported;
+    /** The stored text `data` was read from or written as. */
+    private raw;
     constructor(storageKey?: string);
     /**
      * Set value with optional TTL (in seconds).
      * Supports bulk set: set({ key1: val1, key2: val2 })
+     * False: the value will not survive a reload (no localStorage, storage full) or cannot be written as JSON.
      */
     set(key: string | Record<string, any>, value?: any, ttl?: number | null): boolean;
     /** Get value (null if expired or missing) */
@@ -62,7 +65,8 @@ export declare class StorageService {
     destroy(): void;
     private isExpired;
     private cleanExpired;
-    private load;
+    /** Another tab may have written since the last access, and a write stores all keys: always start from the stored text. */
+    private sync;
     private save;
     private emit;
 }

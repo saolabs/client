@@ -4,6 +4,8 @@ import { HttpService } from "../../services/HttpService.js";
 import { AuthTabSync } from '../../services/AuthTabSync.js';
 import { AuthService } from "../../services/AuthService.js";
 import { StoreService } from "../../services/StoreService.js";
+import { StorageService } from "../../services/StorageService.js";
+import logger from "../../services/LoggerService.js";
 import HeadService from "../../services/HeadService.js";
 import { NativeService } from "../../services/NativeService.js";
 import { Devtools } from "../../devtools/index.js";
@@ -30,12 +32,15 @@ export class CoreServiceProvider extends ServiceProvider {
         if (bearer === undefined && authClient !== undefined && this.app.shared('authSync') !== false)
             new AuthTabSync(auth).start();
         this.app.set("Store", StoreService.instance(), true);
-        this.app.set("Storage", StoreService.instance(), true);
+        this.app.set("Storage", StorageService.instance(), true);
         this.app.set("Event", EventService.instance(), true);
         this.app.set("Http", HttpService.instance(), true);
         this.app.set("Registry", MarkerRegistry, true);
         this.app.set("Head", HeadService, true);
         this.app.set("Devtools", Devtools, true);
+        // không khoá: dự án có thể đăng ký Logger riêng qua config.services
+        if (!this.app.has("Logger"))
+            this.app.set("Logger", logger);
         // không khoá: Tauri/Electron có thể thay bằng bản gọi thẳng hệ điều hành
         if (!this.app.has("Native"))
             this.app.set("Native", new NativeService());

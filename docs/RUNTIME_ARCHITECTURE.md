@@ -67,8 +67,9 @@ App.init(config)
   ├─ App.set('Router', new Router)        // SPA router
   ├─ App.set('Helper', new HelperService) // Utility helpers
   ├─ App.set('Store', StoreService)       // Global state store
-  ├─ App.set('Storage', StoreService)     // Persistent storage
+  ├─ App.set('Storage', StorageService)   // localStorage, TTL in seconds
   ├─ App.set('Event', EventService)       // Event bus (pub/sub)
+  ├─ App.set('Logger', logger)            // Console logger; a project may register its own
   ├─ App.set('Http', HttpService)         // HTTP client
   └─ App.set('API', AppAPI)               // API helper
 ```

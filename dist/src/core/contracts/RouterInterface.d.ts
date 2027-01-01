@@ -51,10 +51,23 @@ export interface RouterInterface {
     }): string;
     /** href() then navigate: SPA within this context, a page load otherwise. */
     go(name: string, params?: Record<string, any>): void;
+    /** One step back in the history. */
+    back(): void;
+    /** One step forward in the history. */
+    forward(): void;
+    /** The open route, in the shape every platform shares; null before the first navigation. */
+    current(): {
+        name: string;
+        path: string;
+        params: Record<string, any>;
+        query: Record<string, any>;
+    } | null;
     /** Get current route */
     getCurrentRoute(): ActiveRouteInterface | null;
     /** The signal aborts when a newer navigation supersedes the current one. */
     beforeEach(guard: (to: ActiveRouteInterface, from: ActiveRouteInterface, urlPath: string, signal: AbortSignal) => boolean | Promise<boolean>): this;
+    /** Add a guard next to the others; returning false stops the navigation. Returns a function that removes it. */
+    addNavigationGuard(guard: (to: any, from: any, urlPath: string, signal: AbortSignal) => boolean | Promise<boolean>): () => void;
     useMiddleware(config: ClientMiddlewareConfig): () => void;
     /** Đăng ký hook sau điều hướng; trả về hàm huỷ đăng ký. Nhiều hook cùng sống được. */
     afterEach(hook: (to: ActiveRouteInterface, from: ActiveRouteInterface) => void): () => void;

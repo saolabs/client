@@ -53,7 +53,7 @@ export class Application implements ApplicationInterface {
     declare Router: RouterInterface;
     declare Helper: HelperInterface;
     declare Auth: AuthService;
-    declare Events: EventServiceInterface;
+    declare Event: EventServiceInterface;
     declare Http: HttpServiceInterface;
     declare API: APIClientInterface;
     declare Store: StoreServiceInterface;

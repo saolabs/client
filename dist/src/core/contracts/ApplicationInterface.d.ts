@@ -39,7 +39,7 @@ export interface ApplicationInterface {
     Router: RouterInterface;
     Helper: HelperInterface;
     Auth: AuthService;
-    Events: EventServiceInterface;
+    Event: EventServiceInterface;
     Http: HttpServiceInterface;
     API: APIClientInterface;
     Store: StoreServiceInterface;
